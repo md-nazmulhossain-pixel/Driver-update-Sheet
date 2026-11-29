@@ -1904,8 +1904,8 @@ async function saveDay(){
     let r = await send("auto", 0);
     if(!r.ok) throw new Error(r.error || "Unknown error");
     const created = !!r.created;
-    skipped += r.skipped || 0; allowed += r.allowed || 0;
     let replaced = 0, appended = 0, skipped = 0, allowed = 0;
+    skipped += r.skipped || 0; allowed += r.allowed || 0;
     let first = 1;
     if(r.exists){
       const yes = window.confirm(
