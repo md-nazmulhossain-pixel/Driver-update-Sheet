@@ -494,6 +494,8 @@ td.saved{animation:saveFlash .9s ease-out}
 thead th.sl{color:#fff}
 .btn-p.dim{opacity:.45;cursor:not-allowed;box-shadow:none}
 tbody.locked td.entry{cursor:default}
+tr.other td.entry{cursor:not-allowed;opacity:.5}
+tr.other td{color:var(--muted)}
 .btn-p:disabled{cursor:not-allowed}
 
 /* ============ Save animation: red vs blue stickmen ============ */
@@ -820,6 +822,14 @@ let SESSION_RESOLVE = null;
 const SESSION_READY = new Promise(r => { SESSION_RESOLVE = r; });
 // Stock / Carrying Bag and the Save Day stock lock belong to the Ghat group (admin also)
 function needStock(){ return !!SESSION && (SESSION.trip === "ghat" || SESSION.trip === "admin"); }
+// Entry is allowed only on rows of the user's own Vehicle Location (admin: all rows)
+function rowIsMine(cells){
+  if(!SESSION) return false;
+  if(SESSION.trip === "admin") return true;
+  const re = {factory:/factory/i, ghat:/ghat/i, bulk:/bulk/i}[SESSION.trip];
+  const loc = (locCol > -1 && cells) ? String(cells[locCol] || "") : "";
+  return !!re && re.test(loc);
+}
 // Runs fn only after the session check passed; otherwise the page stays blocked
 function gateThen(fn){ return SESSION_READY.then(ok => ok ? fn() : new Promise(()=>{})); }
 function driverMe(token){
@@ -1338,7 +1348,9 @@ function buildBody(){
   allRows.forEach((cells,idx)=>{
     const sv = saved[rowKeys[idx]] || {};
     const done = headers.some((h,j)=> j>0 && ["t12","t3","nontrip"].includes(kindOf(h)) && sv[h]);
-    let tr = `<tr data-idx="${idx}"${done?' class="done"':""}><td class="sl"></td>`;
+    const mineRow = rowIsMine(cells);
+    const trCls = [done ? "done" : "", mineRow ? "" : "other"].filter(Boolean).join(" ");
+    let tr = `<tr data-idx="${idx}"${trCls ? ` class="${trCls}"` : ""}><td class="sl"></td>`;
     let txt = cells.join(" ");
     for(let j=1;j<ncol;j++){
       if(isGhatCol(j) && !ghatVisible()) continue;
@@ -1448,6 +1460,7 @@ function enterEdit(td, ch){
   if(viewLocked && dayName){ flash("Press Edit to change this day"); return; }
   if(!currentDate){ flash("Choose a date first"); return; }
   if(!td || td.dataset.kind === "short") return;
+  if(td.parentElement && !rowIsMine(allRows[+td.parentElement.dataset.idx])){ flash("এই গাড়ি আপনার দলের নয়, এখানে এন্ট্রি করা যাবে না"); return; }
   if(editing === td) return;
   commitEditing();
   const kind = td.dataset.kind;
@@ -1891,7 +1904,8 @@ async function saveDay(){
     let r = await send("auto", 0);
     if(!r.ok) throw new Error(r.error || "Unknown error");
     const created = !!r.created;
-    let replaced = 0, appended = 0;
+    skipped += r.skipped || 0; allowed += r.allowed || 0;
+    let replaced = 0, appended = 0, skipped = 0, allowed = 0;
     let first = 1;
     if(r.exists){
       const yes = window.confirm(
@@ -1912,6 +1926,7 @@ async function saveDay(){
         if(!rr.ok) throw new Error(rr.error || "Unknown error");
         replaced += rr.replaced || 0;
         appended += rr.appended || 0;
+        skipped += rr.skipped || 0; allowed += rr.allowed || 0;
         done++;
       }
     };
@@ -1926,6 +1941,20 @@ async function saveDay(){
       if(!gb.ok) throw new Error(gb.error || "Ghat block save failed");
       if(ghatStore[currentDate]){ ghatStore[currentDate].dirty = false; ghatSaveStore(); }
     }
+
+    // Rows of other groups are expected to be skipped. Any more than that means own rows were refused:
+    // keep the local entries so nothing is lost.
+    const expectSkip = (SESSION && SESSION.trip !== "admin" && vnoCol > -1)
+      ? allRows.filter(c => String(c[vnoCol] || "").trim() && !rowIsMine(c)).length : 0;
+    if(allowed === 0 && rowsOut.length > 0 && expectSkip < rowsOut.length){
+      throw new Error("এই দলের জন্য লেখার মতো রো নেই");
+    }
+    if(skipped > expectSkip){
+      showStage(false);
+      flash(`${skipped - expectSkip} টি ঘর লেখা যায়নি (অনুমতি নেই)। এন্ট্রি রাখা হয়েছে, আবার দেখুন।`);
+      return;
+    }
+    if(expectSkip > 0) flash(`${expectSkip} টি রো অন্য দলের, সেগুলো বাদ দিয়ে সেভ হয়েছে`, true);
 
     // Saved: clear the entries of this date and the date box
     const all = savedAll();
