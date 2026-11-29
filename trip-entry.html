@@ -1519,6 +1519,8 @@ function renderGrid(grid){
 
   headers = [];
   for(let j=0;j<ncol;j++) headers.push(hdr[j] || "");
+  // Columns after the last heading that has a name are not shown (e.g. extra numbers kept only in the sheet)
+  while(ncol > 0 && !headers[ncol-1]){ ncol--; headers.length = ncol; }
 
   locCol = headers.findIndex((h,j)=> j>0 && /vehicle\s*location|location|লোকেশন/i.test(h));
   vnoCol = headers.findIndex((h,j)=> j>0 && /vehicle\s*no/i.test(h));
