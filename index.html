@@ -1619,6 +1619,8 @@ async function enterWith(d,token){ document.body.classList.add("loggedin"); setT
   $("backMain").hidden=!me.hv;
   $("gate").hidden=true;
   try{localStorage.setItem("hv3pin",token)}catch(e){}
+  {const goAct=new URLSearchParams(location.search).get("go");
+   if(goAct){ history.replaceState(null,"",location.pathname); setTimeout(()=>{ if(typeof menuAct_==="function") menuAct_(goAct); },500); }}
   const t=pinTarget;pinTarget=null;
 
   showWelcome(me.person);

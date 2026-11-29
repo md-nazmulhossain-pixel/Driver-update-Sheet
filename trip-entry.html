@@ -858,6 +858,54 @@ function showGate(html){
   SESSION_RESOLVE(true);
 })();
 
+/* ---------- Menu: same pages as the dashboard, and log out ---------- */
+(function tripMenuInit(){
+  const css = "#tpMenuBtn{position:fixed;top:12px;right:12px;z-index:9000;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#4f46e5;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 16px rgba(79,70,229,.35)}"
+   + "#tpMenu{position:fixed;top:54px;right:12px;z-index:9000;min-width:210px;background:#111827;border:1px solid #1f2937;border-radius:12px;padding:6px;display:none;box-shadow:0 12px 30px rgba(0,0,0,.45)}"
+   + "#tpMenu.open{display:block}"
+   + "#tpMenu button{display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:transparent;color:#e2e8f0;font:500 13px system-ui,sans-serif;border-radius:8px;cursor:pointer}"
+   + "#tpMenu button:hover{background:#1e1b4b}"
+   + "#tpMenu button.red{color:#f87171;font-weight:700}"
+   + "#tpMenu .sep{height:1px;background:#1f2937;margin:4px 6px}";
+  const style = document.createElement("style"); style.textContent = css; document.head.appendChild(style);
+
+  const items = [
+    ["Dashboard", "dash"], ["Handover", "hv"], ["Interviewed Driver", "int"], ["Passed Driver", "pass"],
+    ["Joined Driver", "join"], ["Vehicle Status", "vst"], ["About our Employee", "about"], ["Developer", "dev"],
+    ["Trip Entry Sheet", "trip"]
+  ];
+  const btn = document.createElement("button"); btn.id = "tpMenuBtn"; btn.type = "button"; btn.textContent = "Menu ▾";
+  const box = document.createElement("div"); box.id = "tpMenu";
+  items.forEach(([label, act])=>{
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    b.onclick = ()=>{ box.classList.remove("open"); if(act === "trip") return; location.href = "index.html?go=" + act; };
+    box.appendChild(b);
+  });
+  const sep = document.createElement("div"); sep.className = "sep"; box.appendChild(sep);
+  const out = document.createElement("button"); out.type = "button"; out.className = "red"; out.textContent = "Log out";
+  out.onclick = ()=>{ box.classList.remove("open"); tripLogout(); };
+  box.appendChild(out);
+  btn.onclick = e => { e.stopPropagation(); box.classList.toggle("open"); };
+  document.addEventListener("click", ()=>box.classList.remove("open"));
+  document.body.appendChild(btn); document.body.appendChild(box);
+})();
+// Ends the Driver Update session on the server, clears this browser's login, and goes back to the index page
+function tripLogout(){
+  const token = SESSION ? SESSION.pin : "";
+  try{ localStorage.removeItem("hv3pin"); }catch(e){}
+  const done = ()=>{ location.href = "index.html"; };
+  if(!token){ done(); return; }
+  const cb = "logoutCb_" + Date.now();
+  const s = document.createElement("script");
+  let finished = false;
+  const finish = ()=>{ if(finished) return; finished = true; delete window[cb]; s.remove(); done(); };
+  window[cb] = finish;
+  s.onerror = finish;
+  s.src = DRIVER_API + "?action=logout&pin=" + encodeURIComponent(token) + "&callback=" + encodeURIComponent(cb);
+  document.head.appendChild(s);
+  setTimeout(finish, 3000);
+}
+
 // Columns the user can fill in. Every other column is shown read-only from the sheet.
 const ENTRY_COLS = ["1st Trip","2nd Trip","3rd Trip","Non Trip","Short Status","In Date",
   "With or Without Driver","Distanation","Remarks"];
