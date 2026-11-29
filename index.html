@@ -1137,6 +1137,7 @@ html:not(.theme-grey) .vstNone{color:#374151}
       <button class="sbi" data-act="pass"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><span class="sbTx">Passed Driver</span></button>
       <button class="sbi" data-act="join"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="sbTx">Joined Driver</span></button>
       <button class="sbi" data-act="vst"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="sbTx">Vehicle Status</span></button>
+      <button class="sbi" data-act="trip" style="display:none"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></span><span class="sbTx">Trip Entry Sheet</span></button>
     </div>
     <div class="sbGroup gen"><div class="sbSec">GENERAL</div>
       <button class="sbi" data-act="logout"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></span><span class="sbTx">Log out</span></button>
@@ -1279,6 +1280,7 @@ html:not(.theme-grey) .vstNone{color:#374151}
   <button data-act="int">Interviewed Driver</button>
   <button data-act="pass">Passed Driver</button>
   <button data-act="join">Joined Driver</button>
+  <button data-act="trip" style="display:none">Trip Entry Sheet</button>
 </div>
 <div class="infoOv" id="infoOv" hidden>
   <div class="infoBox" role="dialog" aria-modal="true">
@@ -1613,7 +1615,7 @@ function showWelcome(p){
   letters($("wTitle"),p.title||"",1.5+(p.name||"").length*0.06+0.25,0.04);
 }
 async function enterWith(d,token){ document.body.classList.add("loggedin"); setTimeout(()=>{ prefetchTemp(); prefetchVst(); },3000);$("mcard").classList.remove("signing","signed");$("pinGo").classList.remove("busy");$("pinGo").disabled=false;
-  me={group:d.group||"",role:d.role||"edit",pin:token,person:d.person||{name:"",title:"",photo:""},dash:d.dash!==false,hv:!!d.hv,approver:!!d.approver};lastAct=Date.now();
+  me={group:d.group||"",role:d.role||"edit",pin:token,person:d.person||{name:"",title:"",photo:""},dash:d.dash!==false,hv:!!d.hv,approver:!!d.approver,trip:d.trip||""};lastAct=Date.now();document.querySelectorAll('[data-act="trip"]').forEach(b=>b.style.display=me.trip?"":"none");
   $("backMain").hidden=!me.hv;
   $("gate").hidden=true;
   try{localStorage.setItem("hv3pin",token)}catch(e){}
@@ -2031,6 +2033,7 @@ function menuAct_(a){
   if(a==="dev"){openInfo($("devTpl").innerHTML);return}
   if(a==="vst"){openVehicleStatus();return}
   if(a==="int"){openInterviewed();return}
+  if(a==="trip"){if(me&&me.trip)window.location.href="trip-entry.html";return}
   // pass / join: not built yet, nothing opens
 }
 function openInfo(html,title){
