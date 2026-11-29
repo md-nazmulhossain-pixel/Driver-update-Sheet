@@ -686,9 +686,243 @@ td.ghatname{font-weight:700;text-align:left}
 .stk input:focus{border-color:var(--primary)}
 .stk-note{font-size:11px;color:var(--danger);min-height:14px;margin-top:4px}
 #stockOv button:disabled{opacity:.45;cursor:not-allowed}
+:root{--sbw:76px}
+@media (max-width:760px){:root{--sbw:58px}}
+body.loggedin{padding-left:calc(var(--sbw) + 24px)!important}
+.infoOv{padding-left:calc(var(--sbw) + 24px)!important}
+.sbar{display:none;position:fixed;left:12px;top:12px;bottom:12px;width:var(--sbw);z-index:9500;flex-direction:column;padding:12px 10px;border-radius:26px;overflow:visible;
+  background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.18));
+  backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.55);box-shadow:0 22px 50px rgba(40,30,90,.26);color:var(--ink);
+  transition:width .45s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+body.loggedin .sbar{display:flex}
+.sbar.open{width:272px;box-shadow:0 26px 60px rgba(40,30,90,.34)}
+.sbToggle{position:absolute;top:50%;right:-13px;width:26px;height:26px;border-radius:50%;border:0;background:#fff;color:#1f2937;font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2);transform:translateY(-50%);transition:transform .45s}
+.sbar.open .sbToggle{transform:translateY(-50%) rotate(180deg)}
+.sbHead{display:flex;align-items:center;gap:10px;padding:4px 2px 14px;white-space:nowrap}
+.sbBrand{width:44px;height:44px;flex:none;border-radius:15px;display:grid;place-items:center;background:#e11d48;color:#fff;font-size:20px;box-shadow:0 8px 18px rgba(225,29,72,.35)}
+.sbTitle{font-weight:800;font-size:18px;opacity:0;transition:opacity .25s}
+.sbar.open .sbTitle{opacity:1;transition-delay:.12s}
+.sbNav{display:flex;flex-direction:column;gap:6px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;flex:1;min-height:0}
+.sbNav::-webkit-scrollbar{display:none}
+.sbi{display:flex;align-items:center;gap:12px;border:0;background:transparent;color:inherit;padding:6px;border-radius:16px;cursor:pointer;text-align:left;font:inherit;font-weight:700;font-size:14.5px;white-space:nowrap;transition:background .2s,transform .2s,box-shadow .2s;flex:none}
+.sbi:hover{background:rgba(255,255,255,.35);transform:translateX(3px)}
+.sbi.on{background:#e11d48;color:#fff;box-shadow:0 10px 22px rgba(31,41,55,.35)}
+.sbIc{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:14px;background:rgba(255,255,255,.6);font-size:19px;transition:transform .3s}
+.sbi:hover .sbIc{transform:scale(1.08)}
+.sbi.on .sbIc{background:rgba(255,255,255,.25)}
+.sbTx{opacity:0;transform:translateX(-10px);transition:opacity .25s,transform .3s}
+.sbar.open .sbTx{opacity:1;transform:none;transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i,0)*42ms + 90ms)}
+.sbPerson{margin-top:10px;flex:none;display:flex;align-items:center;gap:10px;padding:8px;border-radius:18px;background:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;min-height:60px}
+.sbPh{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:#fff;display:grid;place-items:center;font-weight:800;color:#1f2937}
+.sbPn{opacity:0;min-width:0;transition:opacity .25s}
+.sbPn b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.sbPn small{display:block;opacity:.75;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.sbar.open .sbPn{opacity:1;transition:opacity .4s;transition-delay:.2s}
+/* the old header Menu button and dropdown are replaced by the sidebar */
+.menubtn,#menu{display:none!important}
+</style>
+<style>
+/* ===== Sidebar: profile at the top, Log out at the bottom; hidden on the Handover page ===== */
+body.hvopen .sbar{display:none!important}
+.sbPerson{flex:none;margin:0 0 12px;display:flex;align-items:center;gap:10px;padding:8px;border-radius:18px;background:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;min-height:60px}
+.sbFoot{flex:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.4)}
+/* ===== Login 'Checking' animation (glass card with light sweep and glowing corners) ===== */
+.mcard.checking{animation:ckGlow 1.6s ease-in-out infinite}
+.mcard.checking::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:1;
+  background:linear-gradient(115deg,transparent 40%,rgba(203,213,225,.5) 50%,transparent 60%) 0 0/250% 100% no-repeat,
+             radial-gradient(circle at 0 0,rgba(100,116,139,.55),transparent 28%) 0 0/100% 100% no-repeat,
+             radial-gradient(circle at 100% 100%,rgba(100,116,139,.55),transparent 28%) 0 0/100% 100% no-repeat;
+  animation:ckSweep 1.6s linear infinite}
+.ckDots{display:inline-flex;gap:4px;margin-right:8px;vertical-align:middle}
+.ckDots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#7dd3fc;animation:ckBounce 1s infinite}
+.ckDots i:nth-child(2){animation-delay:.15s}
+.ckDots i:nth-child(3){animation-delay:.3s}
+@keyframes ckSweep{0%{background-position:-150% 0,0 0,0 0}100%{background-position:150% 0,0 0,0 0}}
+@keyframes ckGlow{0%,100%{box-shadow:0 24px 60px rgba(0,0,0,.35),0 0 0 rgba(100,116,139,0)}50%{box-shadow:0 24px 60px rgba(0,0,0,.35),0 0 46px rgba(100,116,139,.35)}}
+@keyframes ckBounce{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-5px);opacity:1}}
+</style>
+<style>
+/* ===== Sidebar on the RIGHT, dark glass, plain icons, red active item, MENU / DISCOVERY / GENERAL sections ===== */
+body.loggedin{padding-left:0!important;padding-right:calc(var(--sbw) + 22px)!important}
+.infoOv{padding-left:0!important;padding-right:calc(var(--sbw) + 22px)!important}
+.sbar{left:auto!important;right:12px;background:rgba(22,22,26,.74)!important;backdrop-filter:blur(16px) saturate(1.3)!important;-webkit-backdrop-filter:blur(16px) saturate(1.3)!important;border:1px solid rgba(255,255,255,.08)!important;box-shadow:0 20px 50px rgba(0,0,0,.45)!important;color:#e5e7eb!important;border-radius:30px!important;padding:12px 9px!important;overflow:visible!important}
+.sbar.open{width:236px!important}
+.sbToggle{left:-12px!important;right:auto!important;background:#2a2a30!important;color:#fff!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:0 4px 12px rgba(0,0,0,.4)!important;width:26px;height:26px;display:grid;place-items:center;padding:0}
+.sbToggle svg{width:16px;height:16px}
+.sbar.open .sbToggle{transform:translateY(-50%) rotate(180deg)!important}
+.sbHead{padding:2px 4px 12px!important}
+.sbBrand{width:40px!important;height:40px!important;border-radius:50%!important;background:#dc2626!important;color:#fff!important;box-shadow:none!important}
+.sbBrand svg{width:20px;height:20px}
+.sbTitle{font-weight:800;color:#fff}
+.sbNav{flex:1;min-height:0;display:flex!important;flex-direction:column!important;gap:6px!important;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.sbNav::-webkit-scrollbar{display:none}
+.sbGroup{display:flex;flex-direction:column;gap:4px}
+.sbGroup.gen{margin-top:auto!important}
+.sbSec{font-size:10px;letter-spacing:.14em;color:#8b8b95;padding:12px 10px 4px;white-space:nowrap;opacity:0;transition:opacity .2s;font-weight:700}
+.sbar.open .sbSec{opacity:1;transition:opacity .35s;transition-delay:.1s}
+.sbi{display:flex!important;align-items:center;gap:12px;height:44px;padding:0 9px!important;margin:0;border:0;background:transparent!important;color:#d4d4d8!important;border-radius:14px!important;cursor:pointer;font:inherit;font-size:14px;font-weight:600;white-space:nowrap;transform:none!important;box-shadow:none!important;transition:background .2s,color .2s}
+.sbi:hover{background:rgba(255,255,255,.08)!important;color:#fff!important;transform:none!important}
+.sbi.on{background:#dc2626!important;color:#fff!important;box-shadow:0 8px 20px rgba(220,38,38,.35)!important}
+.sbIc{width:26px!important;height:26px!important;flex:none;display:grid;place-items:center;background:none!important;border-radius:0!important;box-shadow:none!important;font-size:0!important;transform:none!important}
+.sbIc svg{width:22px;height:22px}
+.sbTx{opacity:0;transform:translateX(8px);transition:opacity .2s,transform .3s;overflow:hidden}
+.sbar.open .sbTx{opacity:1;transform:none;transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--i,0)*35ms + 80ms)}
+.sbFoot{display:none!important}
+.sbPerson{display:none!important}
+@media (max-width:760px){:root{--sbw:58px}}
+
+/* ===== Login sign-in sequence (from the reference video). Plays ONLY while signing in ===== */
+.mcard{position:relative}
+.mcard.signing::before{content:"";position:absolute;inset:-2px;border-radius:inherit;padding:2px;pointer-events:none;z-index:2;
+  background:conic-gradient(from 0deg,transparent 0deg,transparent 190deg,#22d3ee 255deg,#9ca3af 300deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  animation:ringSpin 1.3s linear infinite;filter:drop-shadow(0 0 8px rgba(100,116,139,.8))}
+@keyframes ringSpin{to{transform:rotate(360deg)}}
+.mcard input:focus{outline:none;border-color:#22d3ee!important;box-shadow:0 0 0 2px rgba(100,116,139,.45),0 0 18px rgba(100,116,139,.45)!important}
+.loginbtn{position:relative}
+.loginbtn.busy{color:transparent!important}
+.loginbtn.busy::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;animation:ringSpin .8s linear infinite}
+.okmark{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;opacity:0;pointer-events:none;z-index:4;overflow:visible}
+.okmark path{fill:none;stroke:#34d399;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;filter:drop-shadow(0 0 10px rgba(52,211,153,.9))}
+.mcard.signed{box-shadow:0 0 60px rgba(52,211,153,.45)!important}
+.mcard.signed>*:not(.okmark){opacity:.12;transition:opacity .4s}
+.mcard.signed .okmark{opacity:1;transition:opacity .25s}
+.mcard.signed .okmark path{animation:drawOk .55s .15s ease forwards}
+@keyframes drawOk{to{stroke-dashoffset:0}}
+</style>
+<style>
+/* ===== Professional light theme: white page, grey surfaces, rose accent (no purple/pink blends) ===== */
+:root{--bg:#ffffff;--card:#ffffff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--shadow:0 8px 24px rgba(15,23,42,.08);--cur:#374151;--mine:#f0fdf4;--warn:#fff7ed;--warnink:#78350f}
+body.loggedin{background:#ffffff!important;background-image:none!important}
+/* login: white card on light grey, no photo, no overlay */
+.loginbtn{background:#e11d48!important;box-shadow:0 10px 22px rgba(225,29,72,.25)!important;color:#fff!important}
+.loginbtn:hover{background:#be123c!important}
+/* sidebar: white, grey text, rose active item */
+.sbar{background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.34))!important;border:1px solid rgba(255,255,255,.7)!important;box-shadow:0 18px 40px rgba(15,23,42,.12)!important;color:#374151!important;backdrop-filter:blur(18px) saturate(1.5)!important;-webkit-backdrop-filter:blur(18px) saturate(1.5)!important}
+.sbToggle{background:#ffffff!important;color:#374151!important;border:1px solid #e5e7eb!important;box-shadow:0 4px 12px rgba(15,23,42,.10)!important}
+.sbBrand{background:#111827!important}
+.sbTitle{color:#111827!important}
+.sbSec{color:#9ca3af!important}
+.sbi{color:#374151!important}
+.sbi:hover{background:#f3f4f6!important;color:#111827!important}
+.sbi.on{background:#e11d48!important;color:#ffffff!important;box-shadow:0 8px 18px rgba(225,29,72,.22)!important}
+/* dashboard table headings and group colours */
+.intT th{background:#111827!important;color:#ffffff!important}
+.intT tbody tr:nth-child(even) td{background:#f9fafb!important}
+.intWrap{background:#ffffff!important;border:1px solid #e5e7eb!important}
+.intQ{background:#ffffff!important;color:#111827!important;border:1px solid #d1d5db!important}
+.infoOv{background:#ffffff!important}
+.infoBox{background:transparent}
+.ivBar .intInfo{color:#6b7280!important}
+</style>
+<style>
+/* ===== Background option: White / Grey, with a 3D switch in the menu ===== */
+.sbSwRow{display:flex;justify-content:center;max-height:0;opacity:0;padding:0;overflow:hidden;transition:max-height .4s ease,opacity .25s,padding .4s}
+.sbar.open .sbSwRow{max-height:60px;opacity:1;padding:0 0 12px;transition:max-height .45s ease,opacity .35s .1s,padding .45s}
+.sbSwitch{position:relative;display:flex;align-items:center;gap:10px;cursor:pointer;white-space:nowrap}
+.sbSwitch input{position:absolute;opacity:0;width:0;height:0;margin:0}
+.swTrack{position:relative;flex:none;width:50px;height:28px;border-radius:999px;
+  background:linear-gradient(180deg,#d1d5db,#f3f4f6);
+  box-shadow:inset 0 2px 5px rgba(15,23,42,.28),inset 0 -1px 0 rgba(255,255,255,.9),0 1px 0 rgba(255,255,255,.9);
+  transition:background .35s}
+.swKnob{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;
+  background:linear-gradient(180deg,#ffffff,#e5e7eb);
+  box-shadow:0 3px 7px rgba(15,23,42,.35),0 1px 0 #ffffff inset,inset 0 -2px 0 rgba(15,23,42,.08);
+  transition:transform .35s cubic-bezier(.3,1.35,.6,1)}
+.sbSwitch input:checked + .swTrack{background:linear-gradient(180deg,#4b5563,#1f2937);box-shadow:inset 0 2px 6px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.7)}
+.sbSwitch input:checked + .swTrack .swKnob{transform:translateX(22px)}
+.sbSwitch input:focus-visible + .swTrack{outline:2px solid #e11d48;outline-offset:2px}
+.swLbl{font-size:12px;font-weight:700;color:#4b5563;opacity:0;transition:opacity .25s;overflow:hidden}
+.sbar.open .swLbl{opacity:1;transition:opacity .4s;transition-delay:.12s}
+html.theme-grey body.loggedin{background:#374151!important}
+html.theme-grey .infoOv{background:#374151!important}
+html.theme-grey{--bg:#374151;--line:#d1d5db;--muted:#d1d5db;--shadow:0 8px 24px rgba(0,0,0,.25)}
+html.theme-grey body.loggedin{color:#f9fafb}
+html.theme-grey h1,html.theme-grey h2,html.theme-grey #ipTitle h2,html.theme-grey #ipTitle .sub,html.theme-grey .intInfo{color:#f9fafb!important}
+html.theme-grey .sbar{color:#374151!important}
+html.theme-grey .sbi.on,html.theme-grey .sbi.on *{color:#ffffff!important}
+html.theme-grey .ivBar .intInfo{color:#d1d5db!important}
+html.theme-grey .intWrap{background:#ffffff!important}
+</style>
+<style>
+/* ===== Grey mode: dark grey surfaces, light text, darker sidebar ===== */
+html.theme-grey .gw{background-color:#4b5563!important;border-color:#6b7280!important}
+html.theme-grey .gt{color:#f3f4f6!important}
+html.theme-grey .intT th{background:#111827!important;color:#f9fafb!important}
+html.theme-grey .intT tbody tr:nth-child(even) td{background-color:#4b5563!important}
+html.theme-grey .intT tbody tr td{background-color:#434f5e!important;color:#f9fafb!important;border-color:#6b7280!important}
+html.theme-grey .intWrap{background:#434f5e!important;border-color:#6b7280!important}
+html.theme-grey .intQ{background:#4b5563!important;color:#f9fafb!important;border-color:#6b7280!important}
+html.theme-grey .intQ::placeholder{color:#d1d5db!important}
+html.theme-grey .sbar{background:rgba(31,41,55,.62)!important;border-color:rgba(255,255,255,.14)!important;color:#f3f4f6!important}
+html.theme-grey .sbar .sbSec{color:#9ca3af!important}
+html.theme-grey .sbi{color:#e5e7eb!important}
+html.theme-grey .sbi:hover{background:rgba(255,255,255,.12)!important;color:#ffffff!important}
+html.theme-grey .sbi.on,html.theme-grey .sbi.on *{color:#ffffff!important}
+html.theme-grey .sbToggle{background:#374151!important;color:#ffffff!important;border-color:rgba(255,255,255,.2)!important}
+html.theme-grey .sbTitle{color:#ffffff!important}
+html.theme-grey .swLbl{color:#e5e7eb!important}
+html.theme-grey .sbIc{background:none!important}
+</style>
+<style>
+/* ===== Total vehicles panel: calm deep petrol colour, no decorative paper shape ===== */
+.total{background:#1e4d5c!important;background-image:none!important;color:#ffffff!important;border-color:transparent!important}
+.total::before,.total::after{display:none!important}
+.total .tlabel{color:rgba(255,255,255,.85)!important;text-shadow:none!important}
+.total .tinfo,.total .tinfo *{color:#ffffff}
+.total .dc b{color:#ffffff!important}
+.total .dc small{color:rgba(255,255,255,.8)!important}
+.total .tgo{color:#ffffff!important}
+</style>
+<style>
+/* ===== Phone: the menu is only a three-line button until it is tapped; more room for the data ===== */
+@media (max-width:760px){
+  body.loggedin{padding-right:16px!important}
+  .infoOv{padding-right:16px!important}
+  .sbar:not(.open){height:auto!important;bottom:auto!important;width:auto!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important}
+  .sbar:not(.open) .sbNav,.sbar:not(.open) .sbSwRow,.sbar:not(.open) .sbToggle{display:none!important}
+  .sbar:not(.open) .sbHead{padding:0!important}
+  .sbar:not(.open) .sbTitle{display:none!important}
+  .sbar:not(.open) .sbBrand{width:44px!important;height:44px!important;cursor:pointer;border:0;padding:0}
+}
+</style>
+<style>
+/* ===== Phone: no joining-date cell on the interview cards; the closed menu is only the round black button ===== */
+@media (max-width:760px){
+  .intT td[data-l*="Joining" i]{display:none!important}
+  html .sbar:not(.open),html.theme-grey .sbar:not(.open){background:transparent!important;background-color:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;outline:none!important}
+  .sbar:not(.open) .sbHead,.sbar:not(.open) .sbBrand{background-color:transparent!important;box-shadow:none!important;outline:none!important}
+  .sbar:not(.open) .sbBrand{background-color:#111827!important;border-radius:50%!important}
+  .sbar:not(.open) .sbBrand:focus,.sbar:not(.open) .sbBrand:hover{outline:none!important;box-shadow:none!important}
+}
 </style>
 </head>
-<body>
+<body class="loggedin">
+<aside class="sbar" id="sbar" aria-label="Menu">
+  <button class="sbToggle" id="sbToggle" type="button" aria-label="Open or close menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+  <div class="sbHead"><button class="sbBrand" id="sbBrandBtn" type="button" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="sbTitle">Menu</span></div>
+  <nav class="sbNav">
+    <div class="sbGroup"><div class="sbSec">MENU</div>
+      <button class="sbi" data-act="refresh"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg></span><span class="sbTx">Refresh</span></button>
+      <button class="sbi" data-act="dash"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="sbTx">Dashboard</span></button>
+      <button class="sbi" data-act="about"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg></span><span class="sbTx">About our Employee</span></button>
+      <button class="sbi" data-act="dev"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></span><span class="sbTx">Developer</span></button>
+      <button class="sbi" data-act="hv"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="sbTx">Handover</span></button>
+    </div>
+    <div class="sbGroup"><div class="sbSec">DISCOVERY</div>
+      <button class="sbi" data-act="int"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="sbTx">Interviewed Driver</span></button>
+      <button class="sbi" data-act="pass"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><span class="sbTx">Passed Driver</span></button>
+      <button class="sbi" data-act="join"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="sbTx">Joined Driver</span></button>
+      <button class="sbi" data-act="vst"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="sbTx">Vehicle Status</span></button>
+      <button class="sbi" data-act="trip" style="display:none"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></span><span class="sbTx">Trip Entry Sheet</span></button>
+    </div>
+    <div class="sbGroup gen"><div class="sbSec">GENERAL</div>
+      <button class="sbi" data-act="logout"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></span><span class="sbTx">Log out</span></button>
+    </div>
+  </nav>
+</aside>
+
 <div id="reportView" class="rv-ov" hidden>
   <div class="rv-bar"><div class="menu-wrap">
     <button class="rv-btn" type="button">Menu ▾</button>
@@ -751,7 +985,7 @@ td.ghatname{font-weight:700;text-align:left}
     <button class="pbtn" id="stockBtn" style="display:none">Stock</button>
     <button class="pbtn" id="editDayBtn" style="display:none">Edit</button>
         <div class="menu-wrap">
-      <button class="pbtn" id="menuBtn" type="button">Menu ▾</button>
+      <button class="pbtn" id="menuBtn" type="button">Report ▾</button>
       <div class="menu"><div class="menu-inner">
         <button class="menu-item" data-act="main">Data Entry</button>
         <button class="menu-item" data-act="master">+ Master Data Entry</button>
@@ -868,37 +1102,6 @@ function showGate(html){
   SESSION_RESOLVE(true);
 })();
 
-/* ---------- Menu: same pages as the dashboard, and log out ---------- */
-(function tripMenuInit(){
-  const css = "#tpMenuBtn{position:fixed;top:12px;right:12px;z-index:9000;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#4f46e5;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 16px rgba(79,70,229,.35)}"
-   + "#tpMenu{position:fixed;top:54px;right:12px;z-index:9000;min-width:210px;background:#111827;border:1px solid #1f2937;border-radius:12px;padding:6px;display:none;box-shadow:0 12px 30px rgba(0,0,0,.45)}"
-   + "#tpMenu.open{display:block}"
-   + "#tpMenu button{display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:transparent;color:#e2e8f0;font:500 13px system-ui,sans-serif;border-radius:8px;cursor:pointer}"
-   + "#tpMenu button:hover{background:#1e1b4b}"
-   + "#tpMenu button.red{color:#f87171;font-weight:700}"
-   + "#tpMenu .sep{height:1px;background:#1f2937;margin:4px 6px}";
-  const style = document.createElement("style"); style.textContent = css; document.head.appendChild(style);
-
-  const items = [
-    ["Dashboard", "dash"], ["Handover", "hv"], ["Interviewed Driver", "int"], ["Passed Driver", "pass"],
-    ["Joined Driver", "join"], ["Vehicle Status", "vst"], ["About our Employee", "about"], ["Developer", "dev"],
-    ["Trip Entry Sheet", "trip"]
-  ];
-  const btn = document.createElement("button"); btn.id = "tpMenuBtn"; btn.type = "button"; btn.textContent = "Menu ▾";
-  const box = document.createElement("div"); box.id = "tpMenu";
-  items.forEach(([label, act])=>{
-    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
-    b.onclick = ()=>{ box.classList.remove("open"); if(act === "trip") return; location.href = "index.html?go=" + act; };
-    box.appendChild(b);
-  });
-  const sep = document.createElement("div"); sep.className = "sep"; box.appendChild(sep);
-  const out = document.createElement("button"); out.type = "button"; out.className = "red"; out.textContent = "Log out";
-  out.onclick = ()=>{ box.classList.remove("open"); tripLogout(); };
-  box.appendChild(out);
-  btn.onclick = e => { e.stopPropagation(); box.classList.toggle("open"); };
-  document.addEventListener("click", ()=>box.classList.remove("open"));
-  document.body.appendChild(btn); document.body.appendChild(box);
-})();
 // Ends the Driver Update session on the server, clears this browser's login, and goes back to the index page
 function tripLogout(){
   const token = SESSION ? SESSION.pin : "";
@@ -916,6 +1119,29 @@ function tripLogout(){
   setTimeout(finish, 3000);
 }
 
+/* ---------- Sidebar menu: same as the dashboard (index.html) ---------- */
+(function setupTripSidebar(){
+  const bar = document.getElementById("sbar");
+  const touch = matchMedia("(hover: none)").matches;
+  const go = act => {
+    bar.classList.remove("open");
+    if(act === "trip") return;
+    if(act === "logout") return tripLogout();
+    if(act === "refresh") { if(typeof reloadMain === "function") reloadMain(); return; }
+    location.href = "index.html?go=" + act;
+  };
+  document.getElementById("sbBrandBtn").addEventListener("click", e => { e.stopPropagation(); bar.classList.toggle("open"); });
+  document.getElementById("sbToggle").addEventListener("click", e => { e.stopPropagation(); bar.classList.toggle("open"); });
+  document.querySelectorAll(".sbi").forEach((b, i) => {
+    b.style.setProperty("--i", i);
+    if(b.dataset.act === "trip"){ b.style.display = ""; b.classList.add("on"); }
+    b.addEventListener("click", () => go(b.dataset.act));
+  });
+  if(!touch){
+    bar.addEventListener("mouseenter", () => bar.classList.add("open"));
+    bar.addEventListener("mouseleave", () => bar.classList.remove("open"));
+  }
+})();
 // Columns the user can fill in. Every other column is shown read-only from the sheet.
 const ENTRY_COLS = ["1st Trip","2nd Trip","3rd Trip","Non Trip","Short Status","In Date",
   "With or Without Driver","Distanation","Remarks"];
