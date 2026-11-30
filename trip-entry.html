@@ -987,14 +987,29 @@ body.loggedin,body.loggedin .infoOv,.infoOv{padding-left:0!important;padding-rig
 #analysisView{z-index:9000!important;background:#fff;color:#111827}
 
 /* Trip Analysis: full grid lines, like the sheet */
-#analysisView table, #analysisView th, #analysisView td{border:1px solid #444!important}
 
-#analysisView table, #analysisView th, #analysisView td{border:1px solid #444!important}
 
 /* Trip Analysis tables: the same cell borders as the Vehicle and Trip Summary report */
 #analysisView table.rep{border-collapse:collapse!important;border-spacing:0!important;width:100%;font-size:11px}
-#analysisView table.rep th,#analysisView table.rep td{border:1px solid #444!important;box-shadow:none!important;padding:4px 5px;text-align:center;background:#fff}
+#analysisView table.rep th,#analysisView table.rep td{padding:4px 5px;text-align:center;background:#fff}
 #analysisView table.rep th{background:#f3f4f6!important;font-weight:700}
+
+@media print{
+  body *{visibility:hidden!important}
+  #analysisView, #analysisView *{visibility:visible!important}
+  #analysisView{position:absolute!important;left:0;top:0;width:100%;background:#fff!important;z-index:99999!important}
+  #analysisView .rv-bar{display:none!important}
+  #tripChip,#tripBurger,#sbar,#tripFly{display:none!important}
+}
+
+#analysisView{display:flex!important;flex-direction:column;position:fixed!important;inset:0;overflow:hidden}
+#analysisView[hidden]{display:none!important}
+#analysisView .rv-bar{position:static!important;flex:0 0 auto}
+#anBody{flex:1 1 auto;min-height:0;overflow:auto!important}
+@media print{
+  #analysisView{position:absolute!important;inset:auto!important;display:block!important;overflow:visible!important;height:auto!important}
+  #anBody{overflow:visible!important;height:auto!important}
+}
 </style>
 </head>
 <body class="loggedin">
@@ -2293,30 +2308,32 @@ async function anDayGroups(nm){
   anDayCache.set(nm, {at: Date.now(), groups: groups});
   return groups;
 }
-async function collectAnalysis(iso){
+async function collectAnalysis(iso, monthMode){
   await refreshSheetNames();
   const d = new Date(iso + "T00:00:00");
   const y = d.getFullYear(), mo = d.getMonth(), upto = d.getDate();
+  const lastDay = new Date(y, mo + 1, 0).getDate();
+  const from = monthMode ? 1 : upto, to = monthMode ? lastDay : upto;
   const days = [];
-  for(let day = 1; day <= upto; day++){
+  for(let day = from; day <= to; day++){
     const nm = dateSheetName(y + "-" + String(mo + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0"));
     if(!tabExists(nm)) continue;
     try{ days.push({day: day, groups: await anDayGroups(nm)}); }
     catch(e){ /* a day that cannot be read is left out */ }
   }
-  const data = {iso: iso, y: y, mo: mo, upto: upto, days: days};
-  anCacheData.set(iso, data);
+  const data = {iso: iso, y: y, mo: mo, upto: monthMode ? lastDay : upto, days: days, monthMode: !!monthMode};
+  anCacheData.set((monthMode ? "M:" : "D:") + iso, data);
   return data;
 }
 async function prefetchAnalysis(iso){
-  try{ await collectAnalysis(iso); }catch(e){ /* tried again when opened */ }
+  try{ await collectAnalysis(iso, false); }catch(e){ /* tried again when opened */ }
 }
 let anLast = null;
 function anPosValue(){ const el = document.getElementById("anPos"); return el ? el.value : ""; }
 const AN_HEAD_BG = {date:"#f3f4f6", qty:"#f3f4f6", trip:"#f3f4f6", tot:"#f3f4f6", code:"#f3f4f6", nt:"#f3f4f6"};
 function analysisHtml(data, exp){
   const pos = anPosValue();
-  const B = "border:1px solid #444 !important;";
+  const B = "border:0;box-shadow:inset -1px -1px 0 #444;";
   const TD = B + "font-size:9pt;text-align:center;vertical-align:middle;padding:2px;";
   const heads = ["Date","Capacity","Location","Truck Qty","1st Trip","2nd Trip","3rd Trip","Total Trip"]
     .concat(REP_CODES).concat(["Total Non Trip"]);
@@ -2360,14 +2377,14 @@ function analysisHtml(data, exp){
     const subList = [...subs].sort((x, y) => x.localeCompare(y, "en", {sensitivity: "base"}));
     const NC = NCOL;
     let sec = "";
-    sec += "<tr><td colspan=\"4\" style=\"" + B + "background:#ffffff;font-weight:bold;font-size:14pt;text-align:left;padding:6px 10px\">" + anEsc(monthName) + "</td>"
+    let _unused = "<tr><td colspan=\"4\" style=\"" + B + "background:#ffffff;font-weight:bold;font-size:14pt;text-align:left;padding:6px 10px\">" + anEsc(monthName) + "</td>"
       + "<td colspan=\"" + (NC - 4) + "\" style=\"" + B + "background:#ffffff;font-weight:bold;font-size:14pt;text-align:center;padding:6px\">All " + label.charAt(0) + label.slice(1).toLowerCase() + " Vehicle</td></tr>";
-    sec += "<tr><td colspan=\"2\" style=\"" + B + "background:#f3f4f6;font-weight:bold;text-align:center;padding:4px\">Every day " + label.charAt(0) + label.slice(1).toLowerCase() + " total</td>"
+    _unused += "<tr><td colspan=\"2\" style=\"" + B + "background:#f3f4f6;font-weight:bold;text-align:center;padding:4px\">Every day " + label.charAt(0) + label.slice(1).toLowerCase() + " total</td>"
       + "<td style=\"" + B + "background:#f3f4f6;color:#111827;font-weight:bold;text-align:center\">" + selDate + "</td>" + sumCells(sumAcc) + "</tr>";
     sec += headRow;
-    subList.forEach(sub => {
+    data.days.forEach((dd, di) => {
+      subList.forEach(sub => {
       const bgSub = typeof subColor === "function" ? subColor(sub) : "#e5e7eb";
-      data.days.forEach((dd, di) => {
         const groupsHere = [...dd.groups.values()].filter(g => inSec(g) && (g.sub || "—") === sub);
         if(!groupsHere.length) return;
         const byCap = new Map(groupsHere.map(g => [g.cap, g]));
@@ -2382,24 +2399,23 @@ function analysisHtml(data, exp){
         });
       });
     });
-    html += "<table class=\"rep\" style=\"margin-bottom:18px\"><tbody>" + sec + "</tbody></table>";
+    html += "<table class=\"rep\" style=\"margin-bottom:18px;border-collapse:separate;border-spacing:0;border-top:1px solid #444;border-left:1px solid #444\"><tbody>" + sec + "</tbody></table>";
   });
   const titleHtml = exp ? "" : "<div class=\"rv-head\"><div class=\"co\">UNIQUE CEMENT INDUSTRIES LTD.</div><div class=\"dp\">Transport Department</div><div class=\"tt\">Trip Analysis" + anEsc(pos ? " (" + pos + ")" : "") + "</div><div class=\"rt\">" + anEsc(monthName) + "</div></div>";
   return titleHtml + html;
 }
-async function renderAnalysis(iso){
+async function renderAnalysis(iso, monthMode){
   const body = document.getElementById("anBody");
-  if(!iso){ body.innerHTML = "<p>Choose a date.</p>"; return; }
-  // show the saved copy at once, then refresh it
-  if(anCacheData.has(iso)){
-    anLast = anCacheData.get(iso);
+  const key = (monthMode ? "M:" : "D:") + iso;
+  if(anCacheData.has(key)){
+    anLast = anCacheData.get(key);
     body.innerHTML = analysisHtml(anLast, false);
     analysisExport = analysisHtml(anLast, true);
   } else {
     body.innerHTML = "<p>Preparing Trip Analysis…</p>";
   }
   try{
-    anLast = await collectAnalysis(iso);
+    anLast = await collectAnalysis(iso, monthMode);
     body.innerHTML = analysisHtml(anLast, false);
     analysisExport = analysisHtml(anLast, true);
   }catch(err){
@@ -2408,10 +2424,10 @@ async function renderAnalysis(iso){
 }
 function openAnalysis(){
   const v = document.getElementById("analysisView");
-  const iso = currentDate || todayInput();
+  const iso = currentDate || "";
   document.getElementById("anDate").value = iso;
   v.hidden = false;
-  renderAnalysis(iso);
+  renderAnalysis(iso || todayInput(), !iso);
 }
 function exportAnalysisXls(){
   if(!analysisExport) return;
@@ -2429,10 +2445,12 @@ document.body.insertAdjacentHTML("beforeend",
   + '<input type="date" id="anDate" class="rv-sel" aria-label="Analysis date">'
   + '<select id="anPos" class="rv-sel" aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option></select>'
   + '<button type="button" class="rv-btn" id="anXls">Export Excel</button>'
+  + '<button type="button" class="rv-btn" id="anPrint">Print</button>'
   + '</div><div id="anBody" style="padding:12px 16px;overflow:auto"></div></div>');
 document.getElementById("anBack").addEventListener("click", () => { document.getElementById("analysisView").hidden = true; });
-document.getElementById("anDate").addEventListener("change", e => renderAnalysis(e.target.value));
+document.getElementById("anDate").addEventListener("change", e => renderAnalysis(e.target.value || todayInput(), !e.target.value));
 document.getElementById("anXls").addEventListener("click", exportAnalysisXls);
+document.getElementById("anPrint").addEventListener("click", () => window.print());
 setTimeout(() => prefetchAnalysis(todayInput()), 2500);
 document.getElementById("anPos").addEventListener("change", () => { if(anLast){ document.getElementById("anBody").innerHTML = analysisHtml(anLast, false); analysisExport = analysisHtml(anLast, true); } });
 
