@@ -2106,9 +2106,50 @@ function dateSheetName(iso){
 }
 
 // Saves every row of the page for the chosen date to a sheet named dd-mm-yy
+/* ---------- Completion: a vehicle is done when it has a trip or a non-trip entry ---------- */
+const DONE_KINDS = ["t12", "t3", "nontrip"];
+function isAdminUser(){ return !!SESSION && SESSION.trip === "admin"; }
+function rowDone(idx){
+  const cells = allRows[idx] || [];
+  const sv = (savedAll()[currentDate] || {})[rowKeys[idx]] || {};
+  return headers.some((h, j) => {
+    if(DONE_KINDS.indexOf(kindOf(h)) < 0) return false;
+    const v = sv[h] !== undefined ? sv[h] : cells[j];
+    return String(v == null ? "" : v).trim() !== "";
+  });
+}
+// mineOnly = true: only the vehicles of this user's group
+function fillStats(mineOnly){
+  let total = 0, done = 0;
+  allRows.forEach((cells, idx) => {
+    if(vnoCol < 0 || !String(cells[vnoCol] || "").trim()) return;
+    if(mineOnly && !rowIsMine(cells)) return;
+    total++;
+    if(rowDone(idx)) done++;
+  });
+  return { total: total, done: done, left: total - done };
+}
+// Counter next to the Report button
+const fillBox = document.createElement("span");
+fillBox.id = "fillCounter";
+fillBox.style.cssText = "display:inline-flex;align-items:center;margin-left:8px;padding:6px 12px;border-radius:999px;background:#eef2ff;color:#1e1b4b;font:600 13px system-ui,sans-serif;white-space:nowrap";
+document.getElementById("menuBtn").insertAdjacentElement("afterend", fillBox);
+function updateFillCounter(){
+  if(!SESSION || !currentDate || !allRows.length){ fillBox.textContent = "ডাটা: —"; return; }
+  const st = fillStats(!isAdminUser());
+  fillBox.textContent = (isAdminUser() ? "সব গাড়ি" : "আমার দল") + ": পূরণ " + st.done + " / " + st.total + " • বাকি " + st.left;
+  fillBox.style.background = st.left > 0 ? "#fef3c7" : "#dcfce7";
+}
+setInterval(updateFillCounter, 1000);
+
 async function saveDay(){
   const name = dateSheetName(currentDate);
   if(!name){ flash("Choose a date first"); return; }
+  // Other users must complete every vehicle of their own group before saving the day. Admin is not restricted.
+  if(!isAdminUser()){
+    const st = fillStats(true);
+    if(st.left > 0){ flash("আপনার দলের " + st.left + " টি গাড়ির তথ্য এখনো পূরণ হয়নি, সব পূরণ হলে সেভ হবে"); return; }
+  }
   if(needStock() && ghatNames.length && !ghatIsLocked(currentDate)){ flash("আগে Stock বসিয়ে Save and Lock করুন"); return; }
   if(!CONFIG.APPS_SCRIPT_URL || CONFIG.APPS_SCRIPT_URL.startsWith("PASTE_")){
     flash("Apps Script URL is not set"); return;
