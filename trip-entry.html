@@ -740,6 +740,10 @@ body.loggedin{padding-left:0!important;padding-right:0!important}
 .sbar.open{transform:none}
 #tripBurger{position:fixed;top:8px;right:8px;z-index:10060;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#111827;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.35)}
 #tripBurger:hover{background:#1e1b4b}
+
+/* one menu button only; the report toolbar keeps clear of it */
+#sbBrandBtn, #sbToggle{display:none!important}
+.rv-bar{padding-right:64px!important}
 </style>
 <style>
 /* ===== Sidebar: profile at the top, Log out at the bottom; hidden on the Handover page ===== */
@@ -915,6 +919,82 @@ html.theme-grey .sbIc{background:none!important}
   .sbar:not(.open) .sbBrand{background-color:#111827!important;border-radius:50%!important}
   .sbar:not(.open) .sbBrand:focus,.sbar:not(.open) .sbBrand:hover{outline:none!important;box-shadow:none!important}
 }
+
+/* last word on spacing: the page uses the full width; the menu button sits over the top-right corner only */
+body.loggedin,body.loggedin .infoOv,.infoOv{padding-left:0!important;padding-right:0!important}
+#reportView .rv-bar,#truckView .rv-bar,.rv-bar{padding-right:64px!important}
+
+#tripChip{position:fixed;top:10px;right:62px;z-index:10055;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:5px 16px 5px 6px;border-radius:99px;color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.22);max-width:calc(100vw - 130px)}
+#tripChip[hidden]{display:none}
+#tripChip .av{width:42px;height:42px;border-radius:50%;background:#e11d48;display:grid;place-items:center;font-weight:800;color:#fff;overflow:hidden;flex:none}
+#tripChip .av img{width:100%;height:100%;object-fit:cover}
+#tripChip .who{display:flex;flex-direction:column;line-height:1.25;min-width:0;text-align:left}
+#tripChip .nline{display:flex;align-items:center;white-space:nowrap}
+#tripChip b{font-size:15px}
+#tripChip small{font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tripChip .mdot{color:#22c55e;font-size:20px;margin-left:8px;line-height:1;animation:chipBlink 1s steps(2,start) infinite}
+@keyframes chipBlink{0%,100%{opacity:1}50%{opacity:.12}}
+
+#tripFly{position:fixed;z-index:10070;display:none;flex-direction:column;gap:4px;padding:8px;min-width:210px;background:rgba(22,22,26,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+#tripFly.open{display:flex}
+#tripFly button{text-align:left;border:0;background:transparent;color:#f9fafb;padding:9px 12px;border-radius:10px;font:600 14px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+#tripFly button:hover{background:#4f46e5}
+
+/* flyout: the same light glass as the side menu */
+#tripFly{background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);border:1px solid rgba(255,255,255,.75);box-shadow:0 14px 34px rgba(31,41,55,.18)}
+#tripFly button{color:#1f2937}
+#tripFly button:hover{background:rgba(79,70,229,.14);color:#312e81}
+
+#menuBtn{display:none!important}
+
+#fillCounter{position:relative;overflow:hidden;background:#fff7ed!important;color:#1e1b4b;padding:6px 14px;border-radius:999px;box-shadow:0 4px 12px rgba(251,146,60,.18);font:600 13px system-ui,sans-serif}
+#fillCounter .fc-bar{position:absolute;inset:0;z-index:0}
+#fillCounter .fc-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#fde68a,#fbbf24);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+#fillCounter .fc-txt{position:relative;z-index:1;white-space:nowrap}
+#fillCounter.complete{background:#ecfdf5!important;box-shadow:0 4px 12px rgba(16,185,129,.2)}
+#fillCounter.complete .fc-bar i{background:linear-gradient(90deg,#a7f3d0,#34d399)}
+#fillCounter .pop{display:inline-block;animation:fcPop .4s ease}
+@keyframes fcPop{0%{transform:translateY(-4px);opacity:.3}100%{transform:none;opacity:1}}
+
+/* counter: a 3D glass capsule in its own colour */
+#fillCounter{background:linear-gradient(135deg,rgba(124,58,237,.78),rgba(37,99,235,.62))!important;color:#fff!important;border:1px solid rgba(255,255,255,.55)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(15,23,42,.18),0 12px 26px rgba(79,70,229,.38)!important;-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);padding:8px 20px!important;font-size:13.5px;letter-spacing:.2px;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+#fillCounter::before{content:"";position:absolute;left:10px;right:10px;top:3px;height:45%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0));pointer-events:none;z-index:2}
+#fillCounter .fc-bar i{background:linear-gradient(90deg,rgba(255,255,255,.32),rgba(255,255,255,.12))}
+#fillCounter.complete{background:linear-gradient(135deg,rgba(16,185,129,.8),rgba(20,184,166,.66))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -8px 14px rgba(6,95,70,.2),0 12px 26px rgba(16,185,129,.38)!important}
+#fillCounter.complete .fc-bar i{background:linear-gradient(90deg,rgba(255,255,255,.32),rgba(255,255,255,.12))}
+
+/* counter capsule: yellow-orange 3D glass */
+#fillCounter{background:linear-gradient(135deg,rgba(253,224,71,.92),rgba(249,115,22,.80))!important;color:#431407!important;border:1px solid rgba(255,255,255,.7)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -8px 14px rgba(154,52,18,.22),0 12px 26px rgba(249,115,22,.38)!important;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+#fillCounter .fc-bar i{background:linear-gradient(90deg,rgba(255,255,255,.45),rgba(255,255,255,.15))}
+#fillCounter.complete{background:linear-gradient(135deg,rgba(251,191,36,.95),rgba(234,88,12,.85))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -8px 14px rgba(154,52,18,.22),0 12px 26px rgba(234,88,12,.42)!important}
+
+/* report pages: no own "Menu" button; the side menu is used instead */
+
+/* profile chip on the report pages (white top bar): dark text, light glass */
+#tripChip.light{background:rgba(255,255,255,.7)!important;color:#1e1b4b!important;border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 22px rgba(79,70,229,.18)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#tripChip.light small{color:#4b5563;opacity:1}
+#tripChip.light b{color:#1e1b4b}
+#tripChip.light .av{background:linear-gradient(135deg,#7c3aed,#2563eb)}
+
+/* report toolbar inputs: dark text on the white bar, visible caret */
+#reportView input, #truckView input, #reportView .rv-bar input, #truckView .rv-bar input,
+#reportView input[type="search"], #truckView input[type="search"], #reportView input[type="text"], #truckView input[type="text"]{
+  color:#1f2937!important;-webkit-text-fill-color:#1f2937!important;background:#fff!important;caret-color:#4f46e5!important;
+  font:500 14px system-ui,sans-serif;opacity:1!important}
+#reportView input::placeholder, #truckView input::placeholder{color:#9ca3af!important;-webkit-text-fill-color:#9ca3af!important}
+
+/* Trip Analysis page: dark text on white; below the side menu so its buttons work */
+#analysisView{z-index:9000!important;background:#fff;color:#111827}
+
+/* Trip Analysis: full grid lines, like the sheet */
+#analysisView table, #analysisView th, #analysisView td{border:1px solid #444!important}
+
+#analysisView table, #analysisView th, #analysisView td{border:1px solid #444!important}
+
+/* Trip Analysis tables: the same cell borders as the Vehicle and Trip Summary report */
+#analysisView table.rep{border-collapse:collapse!important;border-spacing:0!important;width:100%;font-size:11px}
+#analysisView table.rep th,#analysisView table.rep td{border:1px solid #444!important;box-shadow:none!important;padding:4px 5px;text-align:center;background:#fff}
+#analysisView table.rep th{background:#f3f4f6!important;font-weight:700}
 </style>
 </head>
 <body class="loggedin">
@@ -1134,7 +1214,7 @@ function showGate(html){
   }
   if(!d || !d.ok){ showGate("<div>লগইনের মেয়াদ শেষ হয়েছে।<br>" + LOGIN_LINK + "</div>"); SESSION_RESOLVE(false); return; }
   if(!d.trip){ showGate("<div>এই পেজ শুধু Trip Group-এর জন্য।<br><a href=\"index.html\" style=\"color:#7dd3fc\">মূল পেজে ফিরুন</a></div>"); SESSION_RESOLVE(false); return; }
-  SESSION = { pin: token, trip: d.trip, name: (d.person && d.person.name) || "" };
+  SESSION = { pin: token, trip: d.trip, name: (d.person && d.person.name) || "", title: (d.person && d.person.title) || "", photo: (d.person && d.person.photo) || "" };
   document.getElementById("sessionGate").style.display = "none";
   SESSION_RESOLVE(true);
 })();
@@ -1161,10 +1241,11 @@ function tripLogout(){
   const bar = document.getElementById("sbar");
   const touch = matchMedia("(hover: none)").matches;
   const go = act => {
+    if(act === "trip"){ markUsed("trip"); showFly(); return; }
     bar.classList.remove("open");
-    if(act === "trip") return;
     if(act === "logout") return tripLogout();
     if(act === "refresh") { if(typeof reloadMain === "function") reloadMain(); return; }
+    markUsed(act);
     location.href = "index.html?go=" + act;
   };
   document.getElementById("sbBrandBtn").addEventListener("click", e => { e.stopPropagation(); bar.classList.toggle("open"); });
@@ -1181,16 +1262,105 @@ function tripLogout(){
   document.body.appendChild(burger);
   let closeT = null;
   const openBar = () => { clearTimeout(closeT); bar.classList.add("open"); };
-  const closeBar = () => { closeT = setTimeout(() => bar.classList.remove("open"), 250); };
+  const closeBar = () => { if(fly.classList.contains("open")) return; closeT = setTimeout(() => bar.classList.remove("open"), 400); };
   burger.addEventListener("click", e => { e.stopPropagation(); bar.classList.toggle("open"); });
-  document.addEventListener("click", e => { if(!bar.contains(e.target) && e.target !== burger) bar.classList.remove("open"); });
+  document.addEventListener("click", e => { if(!bar.contains(e.target) && e.target !== burger && !fly.classList.contains("open")) bar.classList.remove("open"); });
   if(!touch){
     burger.addEventListener("mouseenter", openBar);
     burger.addEventListener("mouseleave", closeBar);
     bar.addEventListener("mouseenter", openBar);
     bar.addEventListener("mouseleave", closeBar);
   }
+    // ----- most recently used item goes to the top of the menu (kept between visits) -----
+    const NAV_KEY = "tripNavOrder";
+    const navOrder = () => { try { return JSON.parse(localStorage.getItem(NAV_KEY) || "[]"); } catch(e) { return []; } };
+    const applyNavOrder = () => {
+      const nav = bar.querySelector(".sbNav"); if(!nav) return;
+      [...navOrder()].reverse().forEach(act => {
+        const b = nav.querySelector('.sbi[data-act="' + act + '"]');
+        if(b) nav.insertBefore(b, nav.firstChild);
+      });
+    };
+    function markUsed(act){
+      if(!act || act === "logout" || act === "refresh") return;
+      const o = navOrder().filter(x => x !== act); o.unshift(act);
+      try { localStorage.setItem(NAV_KEY, JSON.stringify(o.slice(0, 12))); } catch(e) {}
+      applyNavOrder();
+    }
+
+    // ----- Trip Entry Sheet: a flyout on its left with the four report pages -----
+    const fly = document.createElement("div");
+    fly.id = "tripFly";
+    fly.innerHTML = [["main", "Data Entry"], ["master", "+ Master Data Entry"], ["day", "Day Trip Summary"], ["truck", "Truck Wise Summary"], ["analysis", "Trip Analysis"]]
+      .map(([a, l]) => '<button type="button" data-rep="' + a + '">' + l + '</button>').join("");
+    document.body.appendChild(fly);
+    function placeFly(){
+      const t = bar.querySelector('.sbi[data-act="trip"]'); if(!t) return;
+      const r = t.getBoundingClientRect();                       // top is not affected by the slide animation
+      const right = parseFloat(getComputedStyle(bar).right) || 12;
+      const barLeft = window.innerWidth - right - bar.offsetWidth; // the menu's final left edge
+      fly.style.top = Math.max(8, r.top - 8) + "px";
+      fly.style.right = (window.innerWidth - barLeft + 8) + "px";
+    }
+    function showFly(){ openBar(); placeFly(); fly.classList.add("open"); }
+    function goReport(a){
+      markUsed("trip");
+      document.getElementById("analysisView").hidden = true;
+      if(a === "analysis"){ openAnalysis(); return; }
+      const items = [...document.querySelectorAll('.menu-item[data-act="' + a + '"]')];
+      const it = items.find(x => !x.closest("#reportView")) || items[0];
+      if(it) it.click();
+    }
+    fly.querySelectorAll("button").forEach(b => b.addEventListener("click", e => {
+      e.stopPropagation();
+      fly.classList.remove("open"); bar.classList.remove("open");
+      goReport(b.dataset.rep);
+    }));
+    const tripBtn = bar.querySelector('.sbi[data-act="trip"]');
+    if(tripBtn && !touch) tripBtn.addEventListener("mouseenter", () => { if(bar.classList.contains("open")) showFly(); });
+    // the list closes only after a choice, or after a click outside the menu and the list
+    document.addEventListener("click", e => {
+      if(!fly.contains(e.target) && !bar.contains(e.target)) fly.classList.remove("open");
+    });
+    // this page is the Trip Entry Sheet, so it is the most recent item on load
+    markUsed("trip");
 })();
+/* ---------- Profile chip (same look as the dashboard) ---------- */
+const TRIP_LABEL = { factory: "Factory", ghat: "Ghat", bulk: "Bulk", admin: "Admin" };
+const tripChip = document.createElement("div");
+tripChip.id = "tripChip"; tripChip.hidden = true;
+document.body.appendChild(tripChip);
+function renderChip(){
+  if(!SESSION) return;
+  const ini = (SESSION.name || "?").trim().split(/\s+/).map(x => x.charAt(0)).slice(0, 2).join("").toUpperCase();
+  tripChip.innerHTML = '<span class="av">' + (SESSION.photo ? '<img src="' + SESSION.photo + '" alt="">' : ini) + '</span>'
+    + '<span class="who"><span class="nline"><b></b><span class="mdot">•</span></span><small></small></span>';
+  tripChip.querySelector("b").textContent = SESSION.name || "";
+  tripChip.querySelector("small").textContent = (SESSION.title ? SESSION.title + " · " : "") + (TRIP_LABEL[SESSION.trip] || "");
+  tripChip.dataset.ready = "1";
+}
+function hideReportMenus(){
+  document.querySelectorAll("#reportView .rv-btn, #truckView .rv-btn").forEach(b => {
+    if(/^Menu/.test(b.textContent.trim())){ const w = b.closest(".menu-wrap"); (w || b).style.display = "none"; }
+  });
+}
+function updateChip(){
+  hideReportMenus();
+  if(!SESSION) { tripChip.hidden = true; return; }
+  if(!tripChip.dataset.ready) renderChip();
+  const rv = document.getElementById("reportView"), tv = document.getElementById("truckView");
+  const av = document.getElementById("analysisView");
+  const inReport = (rv && getComputedStyle(rv).display !== "none") || (tv && getComputedStyle(tv).display !== "none") || (av && !av.hidden);
+  // report pages have a white top bar: the chip gets a light style
+  tripChip.hidden = false;
+  tripChip.classList.toggle("light", !!inReport);
+  // on the report pages the chip sits at the top right, next to the menu button
+  tripChip.style.left = "";
+  tripChip.style.right = inReport ? "62px" : "";
+  tripChip.style.top = inReport ? "10px" : "";
+}
+setInterval(updateChip, 1000);
+
 // Columns the user can fill in. Every other column is shown read-only from the sheet.
 const ENTRY_COLS = ["1st Trip","2nd Trip","3rd Trip","Non Trip","Short Status","In Date",
   "With or Without Driver","Distanation","Remarks"];
@@ -2106,6 +2276,166 @@ function dateSheetName(iso){
 }
 
 // Saves every row of the page for the chosen date to a sheet named dd-mm-yy
+/* ---------- Trip Analysis: day by day for the month, with sub locations ---------- */
+const AN_MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const AN_DAY_COLORS = ["#fef9c3","#dbeafe","#dcfce7","#fce7f3","#ede9fe","#ffedd5","#cffafe","#ecfccb","#fee2e2","#e0e7ff"];
+let analysisExport = "";
+function anEsc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+// one saved day sheet at a time, from day 1 up to the chosen date
+// Day sheets are read once and kept for a few minutes, so opening the report is instant
+const anDayCache = new Map();
+const anCacheData = new Map();
+async function anDayGroups(nm){
+  const hit = anDayCache.get(nm);
+  if(hit && Date.now() - hit.at < 300000) return hit.groups;
+  const {hdr, body} = parseGrid(await loadNamedGrid(nm));
+  const groups = summarizeRows(hdr, body);
+  anDayCache.set(nm, {at: Date.now(), groups: groups});
+  return groups;
+}
+async function collectAnalysis(iso){
+  await refreshSheetNames();
+  const d = new Date(iso + "T00:00:00");
+  const y = d.getFullYear(), mo = d.getMonth(), upto = d.getDate();
+  const days = [];
+  for(let day = 1; day <= upto; day++){
+    const nm = dateSheetName(y + "-" + String(mo + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0"));
+    if(!tabExists(nm)) continue;
+    try{ days.push({day: day, groups: await anDayGroups(nm)}); }
+    catch(e){ /* a day that cannot be read is left out */ }
+  }
+  const data = {iso: iso, y: y, mo: mo, upto: upto, days: days};
+  anCacheData.set(iso, data);
+  return data;
+}
+async function prefetchAnalysis(iso){
+  try{ await collectAnalysis(iso); }catch(e){ /* tried again when opened */ }
+}
+let anLast = null;
+function anPosValue(){ const el = document.getElementById("anPos"); return el ? el.value : ""; }
+const AN_HEAD_BG = {date:"#f3f4f6", qty:"#f3f4f6", trip:"#f3f4f6", tot:"#f3f4f6", code:"#f3f4f6", nt:"#f3f4f6"};
+function analysisHtml(data, exp){
+  const pos = anPosValue();
+  const B = "border:1px solid #444 !important;";
+  const TD = B + "font-size:9pt;text-align:center;vertical-align:middle;padding:2px;";
+  const heads = ["Date","Capacity","Location","Truck Qty","1st Trip","2nd Trip","3rd Trip","Total Trip"]
+    .concat(REP_CODES).concat(["Total Non Trip"]);
+  const NCOL = heads.length;
+  const val = v => (v === 0 || v === "" || v == null) ? "" : v;
+  const numCells = x => [x.qty, x.t1, x.t2, x.t3, x.tot].map(v => "<td style=\"" + TD + "\">" + val(v) + "</td>")
+    .concat(REP_CODES.map(c => "<td style=\"" + TD + "\">" + val(x.codes[c]) + "</td>"))
+    .concat(["<td style=\"" + TD + "font-weight:bold\">" + val(x.nt) + "</td>"]).join("");
+  // the header and summary cells use the sheet's colours
+  const hCell = (t, bg, fg) => "<th style=\"" + B + "background:" + bg + ";color:" + fg + ";font-weight:bold;font-size:9pt;text-align:center;vertical-align:middle;padding:3px;white-space:normal\">" + anEsc(t) + "</th>";
+  const headRow = "<tr>" + [hCell("Date", AN_HEAD_BG.date, "#1f2937"), hCell("Capacity", AN_HEAD_BG.date, "#1f2937"), hCell("Location", AN_HEAD_BG.date, "#1f2937")]
+    .concat([hCell("Truck Qty", AN_HEAD_BG.qty, "#111827")])
+    .concat(["1st Trip","2nd Trip","3rd Trip"].map(t => hCell(t, AN_HEAD_BG.trip, "#111827")))
+    .concat([hCell("Total Trip", AN_HEAD_BG.tot, "#111827")])
+    .concat(REP_CODES.map(c => hCell(c, AN_HEAD_BG.code, "#111827")))
+    .concat([hCell("Total Non Trip", AN_HEAD_BG.nt, "#1f2937")]).join("") + "</tr>";
+  const N = "background:#f3f4f6;color:#111827;font-weight:bold;" + B + "font-size:9pt;text-align:center;padding:2px;";
+  const sumCells = x => [x.qty, x.t1, x.t2, x.t3, x.tot].map(v => "<td style=\"" + N + "\">" + val(v) + "</td>")
+    .concat(REP_CODES.map(c => "<td style=\"" + N + "\">" + val(x.codes[c]) + "</td>"))
+    .concat(["<td style=\"" + N + "\">" + val(x.nt) + "</td>"]).join("");
+  const monthName = AN_MON[data.mo] + "-" + data.y;
+  const selDay = data.days.find(d => d.day === data.upto);
+  const selDate = String(data.upto).padStart(2, "0") + "-" + AN_MON[data.mo];
+
+  // one section per position: Factory, Ghat, Bulk
+  const SECS = [["factory", "FACTORY", /factory/i], ["ghat", "GHAT", /ghat/i], ["bulk", "BULK", /bulk/i]];
+  let html = "";
+  if(!data.days.length) html += "<p style=\"padding:10px\">No saved day sheets for this month yet.</p>";
+  SECS.forEach(([key, label, re]) => {
+    if(pos && pos.toLowerCase() !== key) return;
+    const inSec = g => re.test(g.loc || "");
+    // the day's total for this section
+    const sumAcc = repBlank();
+    if(selDay) selDay.groups.forEach(g => { if(inSec(g)) repAdd(sumAcc, g.acc); });
+    // capacities used in this section, and locations (sub locations) in order
+    const caps = new Map();
+    const subs = new Set();
+    data.days.forEach(dd => dd.groups.forEach(g => { if(inSec(g)){ caps.set(g.cap, repCapNum(g.cap)); subs.add(g.sub || "—"); } }));
+    if(!subs.size) return;
+    const capList = [...caps.keys()].sort((x, y) => caps.get(x) - caps.get(y));
+    const subList = [...subs].sort((x, y) => x.localeCompare(y, "en", {sensitivity: "base"}));
+    const NC = NCOL;
+    let sec = "";
+    sec += "<tr><td colspan=\"4\" style=\"" + B + "background:#ffffff;font-weight:bold;font-size:14pt;text-align:left;padding:6px 10px\">" + anEsc(monthName) + "</td>"
+      + "<td colspan=\"" + (NC - 4) + "\" style=\"" + B + "background:#ffffff;font-weight:bold;font-size:14pt;text-align:center;padding:6px\">All " + label.charAt(0) + label.slice(1).toLowerCase() + " Vehicle</td></tr>";
+    sec += "<tr><td colspan=\"2\" style=\"" + B + "background:#f3f4f6;font-weight:bold;text-align:center;padding:4px\">Every day " + label.charAt(0) + label.slice(1).toLowerCase() + " total</td>"
+      + "<td style=\"" + B + "background:#f3f4f6;color:#111827;font-weight:bold;text-align:center\">" + selDate + "</td>" + sumCells(sumAcc) + "</tr>";
+    sec += headRow;
+    subList.forEach(sub => {
+      const bgSub = typeof subColor === "function" ? subColor(sub) : "#e5e7eb";
+      data.days.forEach((dd, di) => {
+        const groupsHere = [...dd.groups.values()].filter(g => inSec(g) && (g.sub || "—") === sub);
+        if(!groupsHere.length) return;
+        const byCap = new Map(groupsHere.map(g => [g.cap, g]));
+        capList.forEach((cap, i) => {
+          const g = byCap.get(cap);
+          const acc = g ? g.acc : repBlank();
+          sec += "<tr>"
+            + (i === 0 ? "<td rowspan=\"" + capList.length + "\" style=\"" + B + "background:#ffffff;font-weight:bold;font-size:9pt;text-align:center;padding:2px\">" + String(dd.day).padStart(2, "0") + "-" + AN_MON[data.mo] + "</td>" : "")
+            + "<td style=\"" + B + "background:#ffffff;font-weight:bold;font-size:9pt;text-align:center;padding:2px\">" + anEsc(cap) + "</td>"
+            + "<td style=\"" + B + "background:" + bgSub + ";font-weight:bold;font-size:9pt;text-align:center;padding:2px\">" + anEsc(sub) + "</td>"
+            + numCells(acc) + "</tr>";
+        });
+      });
+    });
+    html += "<table class=\"rep\" style=\"margin-bottom:18px\"><tbody>" + sec + "</tbody></table>";
+  });
+  const titleHtml = exp ? "" : "<div class=\"rv-head\"><div class=\"co\">UNIQUE CEMENT INDUSTRIES LTD.</div><div class=\"dp\">Transport Department</div><div class=\"tt\">Trip Analysis" + anEsc(pos ? " (" + pos + ")" : "") + "</div><div class=\"rt\">" + anEsc(monthName) + "</div></div>";
+  return titleHtml + html;
+}
+async function renderAnalysis(iso){
+  const body = document.getElementById("anBody");
+  if(!iso){ body.innerHTML = "<p>Choose a date.</p>"; return; }
+  // show the saved copy at once, then refresh it
+  if(anCacheData.has(iso)){
+    anLast = anCacheData.get(iso);
+    body.innerHTML = analysisHtml(anLast, false);
+    analysisExport = analysisHtml(anLast, true);
+  } else {
+    body.innerHTML = "<p>Preparing Trip Analysis…</p>";
+  }
+  try{
+    anLast = await collectAnalysis(iso);
+    body.innerHTML = analysisHtml(anLast, false);
+    analysisExport = analysisHtml(anLast, true);
+  }catch(err){
+    body.innerHTML = "<p style=\"color:#b91c1c\">Report failed: " + anEsc(err.message) + "</p>";
+  }
+}
+function openAnalysis(){
+  const v = document.getElementById("analysisView");
+  const iso = currentDate || todayInput();
+  document.getElementById("anDate").value = iso;
+  v.hidden = false;
+  renderAnalysis(iso);
+}
+function exportAnalysisXls(){
+  if(!analysisExport) return;
+  const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"></head><body>' + analysisExport + '</body></html>';
+  const blob = new Blob(["\ufeff", html], {type: "application/vnd.ms-excel"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Trip_Analysis_" + (document.getElementById("anDate").value || "report") + ".xls";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+document.body.insertAdjacentHTML("beforeend",
+  '<div id="analysisView" class="rv-ov" hidden>'
+  + '<div class="rv-bar" style="position:sticky;top:0;display:flex;gap:10px;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid #e5e7eb;z-index:3">'
+  + '<button type="button" class="rv-btn" id="anBack">← Back</button>'
+  + '<input type="date" id="anDate" class="rv-sel" aria-label="Analysis date">'
+  + '<select id="anPos" class="rv-sel" aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option></select>'
+  + '<button type="button" class="rv-btn" id="anXls">Export Excel</button>'
+  + '</div><div id="anBody" style="padding:12px 16px;overflow:auto"></div></div>');
+document.getElementById("anBack").addEventListener("click", () => { document.getElementById("analysisView").hidden = true; });
+document.getElementById("anDate").addEventListener("change", e => renderAnalysis(e.target.value));
+document.getElementById("anXls").addEventListener("click", exportAnalysisXls);
+setTimeout(() => prefetchAnalysis(todayInput()), 2500);
+document.getElementById("anPos").addEventListener("change", () => { if(anLast){ document.getElementById("anBody").innerHTML = analysisHtml(anLast, false); analysisExport = analysisHtml(anLast, true); } });
+
 /* ---------- Completion: a vehicle is done when it has a trip or a non-trip entry ---------- */
 const DONE_KINDS = ["t12", "t3", "nontrip"];
 function isAdminUser(){ return !!SESSION && SESSION.trip === "admin"; }
@@ -2118,12 +2448,20 @@ function rowDone(idx){
     return String(v == null ? "" : v).trim() !== "";
   });
 }
-// mineOnly = true: only the vehicles of this user's group
-function fillStats(mineOnly){
+const LOC_RE = { factory: /factory/i, ghat: /ghat/i, bulk: /bulk/i };
+const LOC_NAME = { factory: "Factory", ghat: "Ghat", bulk: "Bulk" };
+function rowInLoc(cells, loc){
+  const re = LOC_RE[loc];
+  const v = locCol > -1 ? String((cells && cells[locCol]) || "") : "";
+  return !!re && re.test(v);
+}
+// mineOnly: only the vehicles of this user's group. loc: only one location (null = all)
+function fillStats(mineOnly, loc){
   let total = 0, done = 0;
   allRows.forEach((cells, idx) => {
     if(vnoCol < 0 || !String(cells[vnoCol] || "").trim()) return;
     if(mineOnly && !rowIsMine(cells)) return;
+    if(loc && !rowInLoc(cells, loc)) return;
     total++;
     if(rowDone(idx)) done++;
   });
@@ -2134,11 +2472,29 @@ const fillBox = document.createElement("span");
 fillBox.id = "fillCounter";
 fillBox.style.cssText = "display:inline-flex;align-items:center;margin-left:8px;padding:6px 12px;border-radius:999px;background:#eef2ff;color:#1e1b4b;font:600 13px system-ui,sans-serif;white-space:nowrap";
 document.getElementById("menuBtn").insertAdjacentElement("afterend", fillBox);
+fillBox.addEventListener("mouseenter", () => { const f = document.getElementById("tripFly"); if(f) f.classList.remove("open"); });
+// the old Report dropdown box is not shown any more; its items stay in the page for the Trip Entry list
+{ const rw = document.getElementById("menuBtn").closest(".menu-wrap");
+  if(rw){ rw.insertAdjacentElement("afterend", fillBox); rw.style.display = "none"; rw.style.pointerEvents = "none"; } }
 function updateFillCounter(){
-  if(!SESSION || !currentDate || !allRows.length){ fillBox.textContent = "ডাটা: —"; return; }
-  const st = fillStats(!isAdminUser());
-  fillBox.textContent = (isAdminUser() ? "সব গাড়ি" : "আমার দল") + ": পূরণ " + st.done + " / " + st.total + " • বাকি " + st.left;
-  fillBox.style.background = st.left > 0 ? "#fef3c7" : "#dcfce7";
+  if(!SESSION || !currentDate || !allRows.length){
+    fillBox.innerHTML = '<span class="fc-bar"><i></i></span><span class="fc-txt">Data: —</span>';
+    return;
+  }
+  if(!fillBox.querySelector(".fc-txt")) fillBox.innerHTML = '<span class="fc-bar"><i></i></span><span class="fc-txt"></span>';
+  // the counter follows the tab that is selected (Factory / Ghat / Bulk); with no tab, a user sees their own group
+  const loc = activeLoc || (isAdminUser() ? null : SESSION.trip);
+  const st = fillStats(false, loc);
+  const pct = st.total ? Math.round(st.done / st.total * 100) : 0;
+  const name = loc ? LOC_NAME[loc] : "All vehicles";
+  const text = name + ": " + st.done + " / " + st.total + " done · " + st.left + " left · " + pct + "%";
+  const txt = fillBox.querySelector(".fc-txt");
+  fillBox.querySelector(".fc-bar i").style.width = pct + "%";
+  fillBox.classList.toggle("complete", st.total > 0 && st.left === 0);
+  if(txt.textContent !== text){
+    txt.textContent = text;
+    txt.classList.remove("pop"); void txt.offsetWidth; txt.classList.add("pop");
+  }
 }
 setInterval(updateFillCounter, 1000);
 
