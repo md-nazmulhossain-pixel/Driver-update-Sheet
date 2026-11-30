@@ -733,6 +733,13 @@ body.loggedin .sbar{display:flex}
 .sbar.open .sbPn{opacity:1;transition:opacity .4s;transition-delay:.2s}
 /* the old header Menu button and dropdown are replaced by the sidebar */
 .menubtn,#menu{display:none!important}
+
+/* Trip page: the menu no longer takes space from the report; it opens on top of the page */
+body.loggedin{padding-left:0!important;padding-right:0!important}
+.sbar{display:flex!important;transform:translateX(calc(100% + 40px));transition:transform .25s ease;z-index:10050!important}
+.sbar.open{transform:none}
+#tripBurger{position:fixed;top:8px;right:8px;z-index:10060;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#111827;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+#tripBurger:hover{background:#1e1b4b}
 </style>
 <style>
 /* ===== Sidebar: profile at the top, Log out at the bottom; hidden on the Handover page ===== */
@@ -1167,9 +1174,21 @@ function tripLogout(){
     if(b.dataset.act === "trip"){ b.style.display = ""; b.classList.add("on"); }
     b.addEventListener("click", () => go(b.dataset.act));
   });
+  // three-line button at the top right: opens the menu on top of the page
+  const burger = document.createElement("button");
+  burger.id = "tripBurger"; burger.type = "button"; burger.setAttribute("aria-label", "মেনু");
+  burger.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  document.body.appendChild(burger);
+  let closeT = null;
+  const openBar = () => { clearTimeout(closeT); bar.classList.add("open"); };
+  const closeBar = () => { closeT = setTimeout(() => bar.classList.remove("open"), 250); };
+  burger.addEventListener("click", e => { e.stopPropagation(); bar.classList.toggle("open"); });
+  document.addEventListener("click", e => { if(!bar.contains(e.target) && e.target !== burger) bar.classList.remove("open"); });
   if(!touch){
-    bar.addEventListener("mouseenter", () => bar.classList.add("open"));
-    bar.addEventListener("mouseleave", () => bar.classList.remove("open"));
+    burger.addEventListener("mouseenter", openBar);
+    burger.addEventListener("mouseleave", closeBar);
+    bar.addEventListener("mouseenter", openBar);
+    bar.addEventListener("mouseleave", closeBar);
   }
 })();
 // Columns the user can fill in. Every other column is shown read-only from the sheet.
