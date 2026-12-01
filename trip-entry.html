@@ -1061,6 +1061,9 @@ body.light tr.done td *{color:#052e16 !important}
   #perfBody{overflow:visible!important;height:auto!important}
   #perfView .rv-bar{display:none!important}
 }
+
+/* Save Day is no longer needed: entries go to the sheet live */
+#saveDayBtn{display:none!important}
 </style>
 </head>
 <body class="loggedin">
@@ -2519,7 +2522,7 @@ document.getElementById("anBack").addEventListener("click", () => { document.get
 document.getElementById("anDate").addEventListener("change", e => renderAnalysis(e.target.value || todayInput(), !e.target.value));
 document.getElementById("anMonth").addEventListener("change", e => { if(e.target.value){ document.getElementById("anDate").value = ""; renderAnalysis(e.target.value + "-01", true); } });
 document.getElementById("anXls").addEventListener("click", exportAnalysisXls);
-document.getElementById("anPrint").addEventListener("click", () => window.print());
+document.getElementById("anPrint").addEventListener("click", () => printHtml("Trip Analysis", analysisExport));
 setTimeout(() => prefetchAnalysis(todayInput()), 2500);
 document.getElementById("anPos").addEventListener("change", () => { if(anLast){ document.getElementById("anBody").innerHTML = analysisHtml(anLast, false); analysisExport = analysisHtml(anLast, true); } });
 
@@ -2651,9 +2654,9 @@ function perfRows(data, re){
 // the numbers of one line, in column order
 const perfVals = a => [a.qty, a.t1, a.t2, a.t3, a.tot].concat(REP_CODES.map(c => a.codes[c] || 0)).concat([a.nt]);
 function perfTableHtml(title, rows, mode, days, exp){
-  const CELL = exp ? "border:1px solid #444;" : "box-shadow:inset -1px -1px 0 #444;";
-  const TD = CELL + "font-size:9pt;text-align:center;vertical-align:middle;padding:2px 4px;";
-  const TH = CELL + "background:#f3f4f6;font-weight:bold;font-size:9pt;text-align:center;vertical-align:middle;padding:3px 4px;";
+  const CELL = "border:1px solid #444;";
+  const TD = CELL + "font-size:9pt;text-align:center;vertical-align:middle;padding:2px 4px;color:#111827;";
+  const TH = CELL + "background:#f3f4f6;color:#111827;font-weight:bold;font-size:9pt;text-align:center;vertical-align:middle;padding:3px 4px;";
   const heads = ["Truck Capacity","Position","Sub Location","Truck Qty","1st Trip","2nd Trip","3rd Trip","Total Trip"].concat(REP_CODES).concat(["Total Non Trip"]);
   const fmt = (v, qty) => {
     if(mode === "total") return v ? String(v) : "";
@@ -2689,7 +2692,7 @@ function perfTableHtml(title, rows, mode, days, exp){
   body += "<tr><td colspan=\"3\" style=\"" + TD + "font-weight:bold;background:#f3f4f6\">Grand total</td>" + totCells + "</tr>";
   const head = "<tr>" + heads.map(h => "<th style=\"" + TH + "\">" + anEsc(h) + "</th>").join("") + "</tr>";
   return "<div class=\"perf-title\">" + anEsc(title) + "</div>"
-    + "<table class=\"rep\" style=\"border-collapse:separate;border-spacing:0;border-top:1px solid #444;border-left:1px solid #444;margin-bottom:14px\"><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
+    + "<table class=\"rep\" style=\"border-collapse:collapse;margin-bottom:14px\"><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
 }
 function perfHtml(data, exp){
   const days = data.monthMode ? new Date(data.y, data.mo + 1, 0).getDate() : 1;
@@ -2732,6 +2735,25 @@ function openPerf(){
   v.hidden = false;
   renderPerf(iso || todayInput(), !iso);
 }
+function printHtml(title, html){
+  if(!html){ flash("Nothing to print yet", false); return; }
+  const w = window.open("", "_blank");
+  if(!w){ flash("Allow pop-ups to print", false); return; }
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + anEsc(title) + '</title><style>'
+    + '@page{size:landscape;margin:10mm}'
+    + 'body{font-family:system-ui,sans-serif;color:#111;margin:14px}'
+    + 'table{border-collapse:collapse;width:100%;margin-bottom:14px}'
+    + 'th,td{border:1px solid #444;font-size:9pt;padding:3px 4px;text-align:center;color:#111;vertical-align:middle}'
+    + 'th{background:#f3f4f6;font-weight:bold}'
+    + '.rv-head{text-align:center;margin-bottom:10px}.rv-head .co{font-size:18pt;font-weight:bold}.rv-head .dp{font-size:11pt;font-weight:bold}.rv-head .tt{font-size:13pt;font-weight:bold;color:#14532d}.rv-head .rt{font-size:11pt}'
+    + '.perf-title{font-weight:bold;margin:10px 0 4px;color:#1e3a8a}'
+    + '</style></head><body>'
+    + '<div class="rv-head"><div class="co">UNIQUE CEMENT INDUSTRIES LTD.</div><div class="dp">Transport Department</div><div class="tt">' + anEsc(title) + '</div></div>'
+    + html + '</body></html>');
+  w.document.close();
+  w.focus();
+  setTimeout(() => w.print(), 400);
+}
 function exportPerfXls(){
   if(!perfExport) return;
   const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"></head><body>' + perfExport + '</body></html>';
@@ -2754,7 +2776,7 @@ document.getElementById("perfBack").addEventListener("click", () => { document.g
 document.getElementById("perfDate").addEventListener("change", e => renderPerf(e.target.value || todayInput(), !e.target.value));
 document.getElementById("perfMonth").addEventListener("change", e => { if(e.target.value){ document.getElementById("perfDate").value = ""; renderPerf(e.target.value + "-01", true); } });
 document.getElementById("perfXls").addEventListener("click", exportPerfXls);
-document.getElementById("perfPrint").addEventListener("click", () => window.print());
+document.getElementById("perfPrint").addEventListener("click", () => printHtml("Performance Report", perfExport));
 
 /* ---------- Completion: a vehicle is done when it has a trip or a non-trip entry ---------- */
 const DONE_KINDS = ["t12", "t3", "nontrip"];
