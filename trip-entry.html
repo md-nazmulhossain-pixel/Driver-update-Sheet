@@ -1021,6 +1021,18 @@ body.loggedin,body.loggedin .infoOv,.infoOv{padding-left:0!important;padding-rig
 #groupBoard .gb.done{background:rgba(16,185,129,.42)}
 #groupBoard .gb.gr{min-width:118px}
 @media (max-width:1100px){#groupBoard{display:none!important}}
+
+/* status capsules: glass, with a progress fill */
+#fillCounter{display:none!important}
+#groupBoard{top:10px}
+#groupBoard .gb{position:relative;overflow:hidden;min-width:150px;padding:7px 22px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 22px rgba(0,0,0,.18);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4)}
+#groupBoard .gb .gf{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;transition:width .7s cubic-bezier(.2,.8,.2,1);z-index:0;pointer-events:none}
+#groupBoard .gb > *:not(.gf){position:relative;z-index:1}
+#groupBoard .gb[data-tone="red"] .gf{background:linear-gradient(90deg,rgba(248,113,113,.85),rgba(239,68,68,.7))}
+#groupBoard .gb[data-tone="yellow"] .gf{background:linear-gradient(90deg,rgba(253,224,71,.9),rgba(250,204,21,.75))}
+#groupBoard .gb[data-tone="green"] .gf{background:linear-gradient(90deg,rgba(74,222,128,.9),rgba(34,197,94,.75))}
+#groupBoard .gb[data-tone="green"]{background:rgba(34,197,94,.28)}
+#groupBoard .gb.gr{min-width:170px}
 </style>
 </head>
 <body class="loggedin">
@@ -2485,8 +2497,8 @@ document.getElementById("anPos").addEventListener("change", () => { if(anLast){ 
   const b = document.createElement("div");
   b.id = "groupBoard";
   b.innerHTML = [["factory", "Factory"], ["ghat", "Ghat"], ["bulk", "Bulk"]]
-    .map(([k, l]) => '<div class="gb" data-k="' + k + '"><b>' + l + '</b><span class="gn">—</span><small class="gs"></small></div>').join("")
-    + '<div class="gb gr"><b>Report</b><span class="gn">—</span></div>';
+    .map(([k, l]) => '<div class="gb" data-k="' + k + '"><i class="gf"></i><b>' + l + '</b><span class="gn">—</span><small class="gs"></small></div>').join("")
+    + '<div class="gb gr"><i class="gf"></i><b>Report</b><span class="gn">—</span><small class="gs"></small></div>';
   document.body.appendChild(b);
   setInterval(updateGroupBoard, 1000);
 })();
@@ -2496,19 +2508,31 @@ function updateGroupBoard(){
   const onReport = (rv && getComputedStyle(rv).display !== "none") || (tv && getComputedStyle(tv).display !== "none") || (av && !av.hidden);
   if(!SESSION || !currentDate || !allRows.length || onReport){ b.classList.remove("show"); return; }
   b.classList.add("show");
-  let allDone = true;
+  // colour by progress: red at the start, yellow later, green when complete
+  const tone = pct => pct >= 100 ? "green" : pct >= 40 ? "yellow" : "red";
+  const paint = (el, st, label) => {
+    const pct = st.total ? Math.round(st.done / st.total * 100) : 0;
+    el.querySelector(".gf").style.width = pct + "%";
+    el.dataset.tone = st.total ? tone(pct) : "red";
+    return pct;
+  };
+  let T = 0, D = 0;
   ["factory", "ghat", "bulk"].forEach(k => {
     const st = fillStats(false, k);
     const el = b.querySelector('.gb[data-k="' + k + '"]');
-    if(st.total === 0){ el.querySelector(".gn").textContent = "—"; el.querySelector(".gs").textContent = ""; el.classList.remove("done"); allDone = false; return; }
+    T += st.total; D += st.done;
+    if(st.total === 0){ el.querySelector(".gn").textContent = "—"; el.querySelector(".gs").textContent = "no vehicles"; el.querySelector(".gf").style.width = "0%"; el.dataset.tone = "red"; return; }
+    paint(el, st);
     el.querySelector(".gn").textContent = st.done + " / " + st.total;
     el.querySelector(".gs").textContent = st.left === 0 ? "Completed" : st.left + " left";
-    el.classList.toggle("done", st.left === 0);
-    if(st.left > 0) allDone = false;
   });
   const rep = b.querySelector(".gr");
-  rep.querySelector(".gn").textContent = allDone ? "Ready" : "Pending";
-  rep.classList.toggle("done", allDone);
+  const left = T - D, allDone = T > 0 && left === 0;
+  const pctR = T ? Math.round(D / T * 100) : 0;
+  rep.querySelector(".gf").style.width = pctR + "%";
+  rep.dataset.tone = allDone ? "green" : tone(pctR);
+  rep.querySelector(".gn").textContent = allDone ? "Completed" : left + " left";
+  rep.querySelector(".gs").textContent = "of " + T + " total";
   // the date box: past dates only, for everyone except the admin
   if(dateInput){ const mx = isAdminUser() ? "" : yesterdayInput(); if(dateInput.max !== mx) dateInput.max = mx; }
 }
