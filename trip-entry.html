@@ -1046,6 +1046,21 @@ body:not(.light) tr.done td{background:#0d4d3a !important;color:#e6fff6 !importa
 body:not(.light) tr.done td *{color:#e6fff6 !important}
 body.light tr.done td{background:#86efac !important;color:#052e16 !important}
 body.light tr.done td *{color:#052e16 !important}
+
+#perfView{display:flex!important;flex-direction:column;position:fixed!important;inset:0;overflow:hidden;z-index:9000!important;background:#fff;color:#111827}
+#perfView[hidden]{display:none!important}
+#perfView .rv-bar{position:static!important;flex:0 0 auto}
+#perfBody{flex:1 1 auto;min-height:0;overflow:auto!important}
+#perfBody .perf-sec{margin-bottom:22px}
+#perfBody .perf-title{font-weight:800;font-size:13px;margin:10px 0 4px;color:#1e3a8a}
+#perfBody table.rep{font-size:11px}
+@media print{
+  body *{visibility:hidden!important}
+  #perfView, #perfView *{visibility:visible!important}
+  #perfView{position:absolute!important;inset:auto!important;display:block!important;overflow:visible!important;height:auto!important}
+  #perfBody{overflow:visible!important;height:auto!important}
+  #perfView .rv-bar{display:none!important}
+}
 </style>
 </head>
 <body class="loggedin">
@@ -1342,7 +1357,7 @@ function tripLogout(){
     // ----- Trip Entry Sheet: a flyout on its left with the four report pages -----
     const fly = document.createElement("div");
     fly.id = "tripFly";
-    fly.innerHTML = [["main", "Data Entry"], ["master", "+ Master Data Entry"], ["day", "Day Trip Summary"], ["truck", "Truck Wise Summary"], ["analysis", "Trip Analysis"]]
+    fly.innerHTML = [["main", "Data Entry"], ["master", "+ Master Data Entry"], ["day", "Day Trip Summary"], ["truck", "Truck Wise Summary"], ["analysis", "Trip Analysis"], ["perf", "Performance Report"]]
       .map(([a, l]) => '<button type="button" data-rep="' + a + '">' + l + '</button>').join("");
     document.body.appendChild(fly);
     function placeFly(){
@@ -1357,7 +1372,9 @@ function tripLogout(){
     function goReport(a){
       markUsed("trip");
       document.getElementById("analysisView").hidden = true;
+      document.getElementById("perfView").hidden = true;
       if(a === "analysis"){ openAnalysis(); return; }
+      if(a === "perf"){ document.getElementById("analysisView").hidden = true; openPerf(); return; }
       const items = [...document.querySelectorAll('.menu-item[data-act="' + a + '"]')];
       const it = items.find(x => !x.closest("#reportView")) || items[0];
       if(it) it.click();
@@ -1410,7 +1427,7 @@ function updateChip(){
   if(!tripChip.dataset.ready) renderChip();
   const rv = document.getElementById("reportView"), tv = document.getElementById("truckView");
   const av = document.getElementById("analysisView");
-  const inReport = (rv && getComputedStyle(rv).display !== "none") || (tv && getComputedStyle(tv).display !== "none") || (av && !av.hidden);
+  const inReport = (rv && getComputedStyle(rv).display !== "none") || (tv && getComputedStyle(tv).display !== "none") || (av && !av.hidden) || (document.getElementById("perfView") && !document.getElementById("perfView").hidden);
   // report pages have a white top bar: the chip gets a light style
   tripChip.hidden = false;
   tripChip.classList.toggle("light", !!inReport);
@@ -1764,6 +1781,7 @@ function setVal(idx, h, value){
   all[currentDate][rk] = all[currentDate][rk] || {};
   all[currentDate][rk][h] = value;
   saveAll(all);
+  queueRowSave(idx, h, value);
 
   const sv = all[currentDate][rk];
   rowText[idx] = (allRows[idx].join(" ") + " " + entryHeads.map(eh=>sv[eh]||"").join(" ")).toLowerCase();
@@ -2505,6 +2523,58 @@ document.getElementById("anPrint").addEventListener("click", () => window.print(
 setTimeout(() => prefetchAnalysis(todayInput()), 2500);
 document.getElementById("anPos").addEventListener("change", () => { if(anLast){ document.getElementById("anBody").innerHTML = analysisHtml(anLast, false); analysisExport = analysisHtml(anLast, true); } });
 
+/* ---------- Live save: every change goes to the day sheet in the background ---------- */
+// Changes wait in a local outbox and are sent at once; anything that fails is sent again every 5 seconds.
+const OUTBOX_KEY = "tripOutbox";
+function outboxGet(){ try{ return JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]"); }catch(e){ return []; } }
+function outboxPut(q){ try{ localStorage.setItem(OUTBOX_KEY, JSON.stringify(q)); }catch(e){} }
+const outboxKey = x => x.sheetName + "|" + x.vehicleNo;
+let flushing = false, flushT = null;
+function scheduleFlush(ms){ clearTimeout(flushT); flushT = setTimeout(flushOutbox, ms); }
+function queueRowSave(idx, h, value){
+  if(!SESSION || !currentDate || !dateOpen(currentDate)) return;
+  const vno = String((allRows[idx] && allRows[idx][vnoCol]) || "").trim();
+  if(!vno) return;
+  const sheetName = dateSheetName(currentDate);
+  const q = outboxGet();
+  let item = q.find(x => outboxKey(x) === sheetName + "|" + vno);
+  if(!item){ item = {sheetName: sheetName, vehicleNo: vno, values: {}, at: 0, tries: 0}; q.push(item); }
+  item.values[h] = value == null ? "" : String(value);
+  item.at = Date.now();
+  outboxPut(q);
+  scheduleFlush(300);
+}
+async function sendRow(item){
+  const base = {action: "rowSave", sheetName: item.sheetName, vehicleNo: item.vehicleNo, values: item.values};
+  let r;
+  try{ r = await runScript(base); }catch(e){ return {ok: false, error: String(e)}; }
+  if(r && !r.ok && /SHEET_MISSING/.test(r.error || "") && item.sheetName === dateSheetName(currentDate)){
+    // the day sheet does not exist yet: create it from the page grid, then send again
+    const grid = {action: "dayEnsure", sheetName: item.sheetName, headers: headers,
+                  rows: allRows.map(cells => cells.map(v => v == null ? "" : String(v)))};
+    try{ const e = await runScript(grid); if(!e || !e.ok) return e || {ok: false}; }catch(e){ return {ok: false}; }
+    try{ r = await runScript(base); }catch(e){ return {ok: false}; }
+  }
+  return r;
+}
+async function flushOutbox(){
+  if(flushing || !SESSION) return;
+  flushing = true;
+  try{
+    for(const item of outboxGet()){
+      const sentAt = item.at;
+      const r = await sendRow(item);
+      let cur = outboxGet();
+      const i = cur.findIndex(x => outboxKey(x) === outboxKey(item));
+      if(!i_ok(r) && i > -1){ cur[i].tries = (cur[i].tries || 0) + 1; outboxPut(cur); continue; }
+      if(i > -1 && cur[i].at === sentAt){ cur.splice(i, 1); outboxPut(cur); }
+    }
+  } finally { flushing = false; }
+}
+function i_ok(r){ return !!(r && r.ok); }
+setInterval(flushOutbox, 5000);
+window.addEventListener("online", () => scheduleFlush(200));
+
 /* ---------- Status board: who has finished, visible to everyone ---------- */
 (function setupGroupBoard(){
   const b = document.createElement("div");
@@ -2518,7 +2588,7 @@ document.getElementById("anPos").addEventListener("change", () => { if(anLast){ 
 function updateGroupBoard(){
   const b = document.getElementById("groupBoard"); if(!b) return;
   const rv = document.getElementById("reportView"), tv = document.getElementById("truckView"), av = document.getElementById("analysisView");
-  const onReport = (rv && getComputedStyle(rv).display !== "none") || (tv && getComputedStyle(tv).display !== "none") || (av && !av.hidden);
+  const onReport = (rv && getComputedStyle(rv).display !== "none") || (tv && getComputedStyle(tv).display !== "none") || (av && !av.hidden) || (document.getElementById("perfView") && !document.getElementById("perfView").hidden);
   if(!SESSION || !currentDate || !allRows.length || onReport){ b.classList.remove("show"); return; }
   b.classList.add("show");
   // colour by progress: red at the start, yellow later, green when complete
@@ -2559,6 +2629,132 @@ function updateGroupBoard(){
   // the date box: past dates only, for everyone except the admin
   if(dateInput){ const mx = yesterdayInput(); if(dateInput.max !== mx) dateInput.max = mx; }
 }
+
+/* ---------- Performance Report: totals, average per day and percentage, with sub locations ---------- */
+const PERF_SECS = [
+  ["factory", "Factory Truck Performance Report", /factory/i],
+  ["bulk", "Factory Bulk Carrier Performance Report", /bulk/i],
+  ["ghat", "Ghat Truck Performance Report", /ghat/i]
+];
+let perfLast = null, perfExport = "";
+function perfRows(data, re){
+  const map = new Map();
+  data.days.forEach(dd => dd.groups.forEach(g => {
+    if(!re.test(g.loc || "")) return;
+    const sub = g.sub || "—";
+    const key = sub + "|" + g.cap + "|" + g.loc;
+    if(!map.has(key)) map.set(key, {cap: g.cap, loc: g.loc, sub: sub, acc: repBlank()});
+    repAdd(map.get(key).acc, g.acc);
+  }));
+  return [...map.values()].sort((x, y) => x.sub.localeCompare(y.sub, "en", {sensitivity: "base"}) || repCapNum(x.cap) - repCapNum(y.cap));
+}
+// the numbers of one line, in column order
+const perfVals = a => [a.qty, a.t1, a.t2, a.t3, a.tot].concat(REP_CODES.map(c => a.codes[c] || 0)).concat([a.nt]);
+function perfTableHtml(title, rows, mode, days, exp){
+  const CELL = exp ? "border:1px solid #444;" : "box-shadow:inset -1px -1px 0 #444;";
+  const TD = CELL + "font-size:9pt;text-align:center;vertical-align:middle;padding:2px 4px;";
+  const TH = CELL + "background:#f3f4f6;font-weight:bold;font-size:9pt;text-align:center;vertical-align:middle;padding:3px 4px;";
+  const heads = ["Truck Capacity","Position","Sub Location","Truck Qty","1st Trip","2nd Trip","3rd Trip","Total Trip"].concat(REP_CODES).concat(["Total Non Trip"]);
+  const fmt = (v, qty) => {
+    if(mode === "total") return v ? String(v) : "";
+    if(mode === "avg") return (v / days).toFixed(2);
+    if(qty === 0) return "0%";
+    return Math.round(v / qty * 100) + "%";
+  };
+  const line = (r, label, bold) => {
+    const vals = perfVals(r.acc);
+    const qty = r.acc.qty;
+    const cells = vals.map((v, i) => {
+      const txt = (mode === "pct") ? (qty ? (i === 0 ? "100%" : Math.round(v / qty * 100) + "%") : "0%") : (mode === "avg" ? (v / days).toFixed(2) : (v ? String(v) : ""));
+      return "<td style=\"" + TD + (bold ? "font-weight:bold;" : "") + "\">" + txt + "</td>";
+    }).join("");
+    return "<tr>" + label + cells + "</tr>";
+  };
+  let body = "";
+  rows.forEach(r => {
+    body += line(r, "<td style=\"" + TD + "font-weight:bold\">" + anEsc(r.cap) + "</td><td style=\"" + TD + "\">" + anEsc(r.loc) + "</td><td style=\"" + TD + "\">" + anEsc(r.sub) + "</td>", false);
+  });
+  const tot = repBlank();
+  rows.forEach(r => repAdd(tot, r.acc));
+  const totRow = { acc: tot };
+  const totVals = perfVals(tot);
+  const totCells = totVals.map((v, i) => {
+    const qty = tot.qty;
+    let txt;
+    if(mode === "total") txt = v ? String(v) : "";
+    else if(mode === "avg") txt = (v / days).toFixed(2);
+    else txt = qty ? (i === 0 ? "100.00%" : (v / qty * 100).toFixed(2) + "%") : "0.00%";
+    return "<td style=\"" + TD + "font-weight:bold;background:#f3f4f6\">" + txt + "</td>";
+  }).join("");
+  body += "<tr><td colspan=\"3\" style=\"" + TD + "font-weight:bold;background:#f3f4f6\">Grand total</td>" + totCells + "</tr>";
+  const head = "<tr>" + heads.map(h => "<th style=\"" + TH + "\">" + anEsc(h) + "</th>").join("") + "</tr>";
+  return "<div class=\"perf-title\">" + anEsc(title) + "</div>"
+    + "<table class=\"rep\" style=\"border-collapse:separate;border-spacing:0;border-top:1px solid #444;border-left:1px solid #444;margin-bottom:14px\"><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
+}
+function perfHtml(data, exp){
+  const days = data.monthMode ? new Date(data.y, data.mo + 1, 0).getDate() : 1;
+  const period = data.monthMode ? AN_MON[data.mo] + "-" + data.y : String(data.upto).padStart(2, "0") + "-" + AN_MON[data.mo] + "-" + data.y;
+  let html = "";
+  PERF_SECS.forEach(([key, title, re]) => {
+    const rows = perfRows(data, re);
+    if(!rows.length) return;
+    html += "<div class=\"perf-sec\">";
+    html += perfTableHtml(title + " · Totals (" + period + ")", rows, "total", days, exp);
+    html += perfTableHtml(title + " · Average per day", rows, "avg", days, exp);
+    html += perfTableHtml(title + " · Percentage of truck qty", rows, "pct", days, exp);
+    html += "</div>";
+  });
+  if(!html) html = "<p style=\"padding:10px\">No saved day sheets for this period yet.</p>";
+  const head = exp ? "" : "<div class=\"rv-head\"><div class=\"co\">UNIQUE CEMENT INDUSTRIES LTD.</div><div class=\"dp\">Transport Department</div><div class=\"tt\">Performance Report</div><div class=\"rt\">" + anEsc(period) + "</div></div>";
+  return head + html;
+}
+async function renderPerf(iso, monthMode){
+  const body = document.getElementById("perfBody");
+  const key = (monthMode ? "M:" : "D:") + iso;
+  if(anCacheData.has(key)){
+    perfLast = anCacheData.get(key);
+    body.innerHTML = perfHtml(perfLast, false);
+    perfExport = perfHtml(perfLast, true);
+  } else body.innerHTML = "<p>Preparing Performance Report…</p>";
+  try{
+    perfLast = await collectAnalysis(iso, monthMode);
+    body.innerHTML = perfHtml(perfLast, false);
+    perfExport = perfHtml(perfLast, true);
+  }catch(err){
+    body.innerHTML = "<p style=\"color:#b91c1c\">Report failed: " + anEsc(err.message) + "</p>";
+  }
+}
+function openPerf(){
+  const v = document.getElementById("perfView");
+  const iso = currentDate || "";
+  document.getElementById("perfDate").value = iso;
+  document.getElementById("perfMonth").value = (iso || todayInput()).slice(0, 7);
+  v.hidden = false;
+  renderPerf(iso || todayInput(), !iso);
+}
+function exportPerfXls(){
+  if(!perfExport) return;
+  const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"></head><body>' + perfExport + '</body></html>';
+  const blob = new Blob(["\ufeff", html], {type: "application/vnd.ms-excel"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Performance_Report_" + (document.getElementById("perfMonth").value || "report") + ".xls";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+document.body.insertAdjacentHTML("beforeend",
+  '<div id="perfView" class="rv-ov" hidden>'
+  + '<div class="rv-bar" style="position:sticky;top:0;display:flex;gap:10px;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid #e5e7eb;z-index:3">'
+  + '<button type="button" class="rv-btn" id="perfBack">← Back</button>'
+  + '<input type="date" id="perfDate" class="rv-sel" aria-label="Report date">'
+  + '<input type="month" id="perfMonth" class="rv-sel" aria-label="Report month">'
+  + '<button type="button" class="rv-btn" id="perfXls">Export Excel</button>'
+  + '<button type="button" class="rv-btn" id="perfPrint">Print</button>'
+  + '</div><div id="perfBody" style="padding:12px 16px;overflow:auto"></div></div>');
+document.getElementById("perfBack").addEventListener("click", () => { document.getElementById("perfView").hidden = true; });
+document.getElementById("perfDate").addEventListener("change", e => renderPerf(e.target.value || todayInput(), !e.target.value));
+document.getElementById("perfMonth").addEventListener("change", e => { if(e.target.value){ document.getElementById("perfDate").value = ""; renderPerf(e.target.value + "-01", true); } });
+document.getElementById("perfXls").addEventListener("click", exportPerfXls);
+document.getElementById("perfPrint").addEventListener("click", () => window.print());
 
 /* ---------- Completion: a vehicle is done when it has a trip or a non-trip entry ---------- */
 const DONE_KINDS = ["t12", "t3", "nontrip"];
