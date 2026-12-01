@@ -1033,6 +1033,19 @@ body.loggedin,body.loggedin .infoOv,.infoOv{padding-left:0!important;padding-rig
 #groupBoard .gb[data-tone="green"] .gf{background:linear-gradient(90deg,rgba(74,222,128,.9),rgba(34,197,94,.75))}
 #groupBoard .gb[data-tone="green"]{background:rgba(34,197,94,.28)}
 #groupBoard .gb.gr{min-width:170px}
+
+/* status capsules: 3D glass */
+#groupBoard .gb{transform:perspective(600px) rotateX(10deg);transform-origin:50% 100%;transition:transform .25s ease,box-shadow .25s ease;background:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.1));box-shadow:0 18px 30px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.75),inset 0 -10px 18px rgba(0,0,0,.18),inset 0 0 0 1px rgba(255,255,255,.25)}
+#groupBoard .gb:hover{transform:perspective(600px) rotateX(0deg) translateY(-3px);box-shadow:0 24px 36px rgba(0,0,0,.32),inset 0 2px 0 rgba(255,255,255,.85),inset 0 -10px 18px rgba(0,0,0,.2)}
+#groupBoard .gb::before{content:"";position:absolute;left:10px;right:10px;top:3px;height:46%;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.05));z-index:2;pointer-events:none}
+#groupBoard .gb::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:30%;border-radius:0 0 999px 999px;background:linear-gradient(0deg,rgba(255,255,255,.35),rgba(255,255,255,0));z-index:2;pointer-events:none}
+#groupBoard .gb b,#groupBoard .gn,#groupBoard .gs{text-shadow:0 2px 4px rgba(0,0,0,.35)}
+
+/* completed rows: readable in both themes */
+body:not(.light) tr.done td{background:#0d4d3a !important;color:#e6fff6 !important}
+body:not(.light) tr.done td *{color:#e6fff6 !important}
+body.light tr.done td{background:#86efac !important;color:#052e16 !important}
+body.light tr.done td *{color:#052e16 !important}
 </style>
 </head>
 <body class="loggedin">
@@ -1586,7 +1599,7 @@ function toInputDate(txt){
   const m = txt.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[0] : "";
 }
-function dateOpen(iso){ return isAdminUser() || (!!iso && iso < todayInput()); }
+function dateOpen(iso){ return !!iso && iso < todayInput(); }
 function yesterdayInput(){ const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function todayInput(){
   const d=new Date();
@@ -2516,7 +2529,7 @@ function updateGroupBoard(){
     el.dataset.tone = st.total ? tone(pct) : "red";
     return pct;
   };
-  let T = 0, D = 0;
+  let T = 0, D = 0, ghatReady = true;
   ["factory", "ghat", "bulk"].forEach(k => {
     const st = fillStats(false, k);
     const el = b.querySelector('.gb[data-k="' + k + '"]');
@@ -2525,16 +2538,26 @@ function updateGroupBoard(){
     paint(el, st);
     el.querySelector(".gn").textContent = st.done + " / " + st.total;
     el.querySelector(".gs").textContent = st.left === 0 ? "Completed" : st.left + " left";
+    if(k === "ghat"){
+      // Ghat is complete only when every vehicle is filled AND the stock is locked
+      const locked = !!ghatIsLocked(currentDate);
+      ghatReady = st.left === 0 && locked;
+      if(st.left === 0 && !locked){
+        el.dataset.tone = "yellow";
+        el.querySelector(".gf").style.width = "100%";
+        el.querySelector(".gs").textContent = "Need Stock Lock";
+      }
+    }
   });
   const rep = b.querySelector(".gr");
-  const left = T - D, allDone = T > 0 && left === 0;
+  const left = T - D, allDone = T > 0 && left === 0 && ghatReady;
   const pctR = T ? Math.round(D / T * 100) : 0;
   rep.querySelector(".gf").style.width = pctR + "%";
   rep.dataset.tone = allDone ? "green" : tone(pctR);
-  rep.querySelector(".gn").textContent = allDone ? "Completed" : left + " left";
+  rep.querySelector(".gn").textContent = allDone ? "Completed" : (left === 0 ? "Need Stock Lock" : left + " left");
   rep.querySelector(".gs").textContent = "of " + T + " total";
   // the date box: past dates only, for everyone except the admin
-  if(dateInput){ const mx = isAdminUser() ? "" : yesterdayInput(); if(dateInput.max !== mx) dateInput.max = mx; }
+  if(dateInput){ const mx = yesterdayInput(); if(dateInput.max !== mx) dateInput.max = mx; }
 }
 
 /* ---------- Completion: a vehicle is done when it has a trip or a non-trip entry ---------- */
@@ -3794,7 +3817,10 @@ let ghatNames = [];     // ghat names from the Entry Sheets list, in order
 let ghatStore = {};     // date -> {locked, rows: {ghat name: {stock, carry}}}
 try{ ghatStore = JSON.parse(localStorage.getItem("entrySheetGhat") || "{}"); }catch(e){ ghatStore = {}; }
 function ghatSaveStore(){ try{ localStorage.setItem("entrySheetGhat", JSON.stringify(ghatStore)); }catch(e){} }
-function ghatIsLocked(iso){ return !!(iso && ghatStore[iso] && ghatStore[iso].locked); }
+let SERVER_LOCKS = {};
+function ghatIsLocked(iso){ return !!(iso && SERVER_LOCKS[dateSheetName(iso)]); }
+function pollLocks(){ if(!SESSION) return; runScript({action: "lockGet"}).then(r => { if(r && r.ok) SERVER_LOCKS = r.locks || {}; }).catch(() => {}); }
+setInterval(pollLocks, 4000);
 function ghatDayRows(iso){
   const rows = (iso && ghatStore[iso] && ghatStore[iso].rows) || {};
   return ghatNames.map(n => ({name: n, stock: (rows[n]||{}).stock || "", carry: (rows[n]||{}).carry || ""}));
@@ -3845,6 +3871,7 @@ function stockSave(lock){
   const iso = currentDate;
   if(!iso) return;
   ghatStore[iso] = {locked: !!lock, rows: stockCollect(), dirty: true};
+      if(lock){ runScript({action: "lockSet", sheetName: dateSheetName(iso), on: true}).then(r => { if(r && r.ok) pollLocks(); }).catch(() => {}); }
   ghatSaveStore();
   closeStock();
   refreshGhatUi();
@@ -3861,6 +3888,7 @@ function stockUnlock(){
   if(!iso || !ghatStore[iso]) return;
   ghatStore[iso].locked = false;
   ghatStore[iso].dirty = true;
+  runScript({action: "lockSet", sheetName: dateSheetName(iso), on: false}).then(() => pollLocks()).catch(() => {});
   ghatSaveStore();
   refreshGhatUi();
   openStock();
