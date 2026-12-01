@@ -1010,6 +1010,17 @@ body.loggedin,body.loggedin .infoOv,.infoOv{padding-left:0!important;padding-rig
   #analysisView{position:absolute!important;inset:auto!important;display:block!important;overflow:visible!important;height:auto!important}
   #anBody{overflow:visible!important;height:auto!important}
 }
+
+/* status board in the header */
+#groupBoard{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10040;display:none;gap:10px}
+#groupBoard.show{display:flex}
+#groupBoard .gb{min-width:150px;padding:7px 14px;border-radius:14px;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.4);color:#fff;display:flex;flex-direction:column;box-shadow:0 8px 20px rgba(0,0,0,.16)}
+#groupBoard .gb b{font-size:12px;opacity:.9;font-weight:700;letter-spacing:.3px}
+#groupBoard .gn{font-size:17px;font-weight:800;line-height:1.25}
+#groupBoard .gs{font-size:11px;opacity:.9}
+#groupBoard .gb.done{background:rgba(16,185,129,.42)}
+#groupBoard .gb.gr{min-width:118px}
+@media (max-width:1100px){#groupBoard{display:none!important}}
 </style>
 </head>
 <body class="loggedin">
@@ -1354,6 +1365,15 @@ function renderChip(){
   tripChip.querySelector("small").textContent = (SESSION.title ? SESSION.title + " · " : "") + (TRIP_LABEL[SESSION.trip] || "");
   tripChip.dataset.ready = "1";
 }
+document.addEventListener("DOMContentLoaded", () => {
+  const pos = document.getElementById("tvPos");
+  if(pos && !document.getElementById("tvMonth")){
+    const m = document.createElement("input");
+    m.type = "month"; m.id = "tvMonth"; m.className = "rv-sel"; m.setAttribute("aria-label", "Month");
+    pos.insertAdjacentElement("afterend", m);
+    m.addEventListener("change", () => { if(m.value){ truckIso = m.value + "-01"; openTruck(); } });
+  }
+});
 function hideReportMenus(){
   document.querySelectorAll("#reportView .rv-btn, #truckView .rv-btn").forEach(b => {
     if(/^Menu/.test(b.textContent.trim())){ const w = b.closest(".menu-wrap"); (w || b).style.display = "none"; }
@@ -1554,6 +1574,8 @@ function toInputDate(txt){
   const m = txt.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[0] : "";
 }
+function dateOpen(iso){ return isAdminUser() || (!!iso && iso < todayInput()); }
+function yesterdayInput(){ const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function todayInput(){
   const d=new Date();
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -1919,6 +1941,7 @@ function editHtml(kind, v){
 }
 
 function enterEdit(td, ch){
+  if(!dateOpen(currentDate)){ flash("আজ ও ভবিষ্যতের তারিখে এখন এন্ট্রি করা যাবে না"); return; }
   if(viewLocked && dayName){ flash("Press Edit to change this day"); return; }
   if(!currentDate){ flash("Choose a date first"); return; }
   if(!td || td.dataset.kind === "short") return;
@@ -2426,6 +2449,7 @@ function openAnalysis(){
   const v = document.getElementById("analysisView");
   const iso = currentDate || "";
   document.getElementById("anDate").value = iso;
+  document.getElementById("anMonth").value = (iso || todayInput()).slice(0, 7);
   v.hidden = false;
   renderAnalysis(iso || todayInput(), !iso);
 }
@@ -2443,16 +2467,51 @@ document.body.insertAdjacentHTML("beforeend",
   + '<div class="rv-bar" style="position:sticky;top:0;display:flex;gap:10px;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid #e5e7eb;z-index:3">'
   + '<button type="button" class="rv-btn" id="anBack">← Back</button>'
   + '<input type="date" id="anDate" class="rv-sel" aria-label="Analysis date">'
+  + '<input type="month" id="anMonth" class="rv-sel" aria-label="Analysis month">'
   + '<select id="anPos" class="rv-sel" aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option></select>'
   + '<button type="button" class="rv-btn" id="anXls">Export Excel</button>'
   + '<button type="button" class="rv-btn" id="anPrint">Print</button>'
   + '</div><div id="anBody" style="padding:12px 16px;overflow:auto"></div></div>');
 document.getElementById("anBack").addEventListener("click", () => { document.getElementById("analysisView").hidden = true; });
 document.getElementById("anDate").addEventListener("change", e => renderAnalysis(e.target.value || todayInput(), !e.target.value));
+document.getElementById("anMonth").addEventListener("change", e => { if(e.target.value){ document.getElementById("anDate").value = ""; renderAnalysis(e.target.value + "-01", true); } });
 document.getElementById("anXls").addEventListener("click", exportAnalysisXls);
 document.getElementById("anPrint").addEventListener("click", () => window.print());
 setTimeout(() => prefetchAnalysis(todayInput()), 2500);
 document.getElementById("anPos").addEventListener("change", () => { if(anLast){ document.getElementById("anBody").innerHTML = analysisHtml(anLast, false); analysisExport = analysisHtml(anLast, true); } });
+
+/* ---------- Status board: who has finished, visible to everyone ---------- */
+(function setupGroupBoard(){
+  const b = document.createElement("div");
+  b.id = "groupBoard";
+  b.innerHTML = [["factory", "Factory"], ["ghat", "Ghat"], ["bulk", "Bulk"]]
+    .map(([k, l]) => '<div class="gb" data-k="' + k + '"><b>' + l + '</b><span class="gn">—</span><small class="gs"></small></div>').join("")
+    + '<div class="gb gr"><b>Report</b><span class="gn">—</span></div>';
+  document.body.appendChild(b);
+  setInterval(updateGroupBoard, 1000);
+})();
+function updateGroupBoard(){
+  const b = document.getElementById("groupBoard"); if(!b) return;
+  const rv = document.getElementById("reportView"), tv = document.getElementById("truckView"), av = document.getElementById("analysisView");
+  const onReport = (rv && getComputedStyle(rv).display !== "none") || (tv && getComputedStyle(tv).display !== "none") || (av && !av.hidden);
+  if(!SESSION || !currentDate || !allRows.length || onReport){ b.classList.remove("show"); return; }
+  b.classList.add("show");
+  let allDone = true;
+  ["factory", "ghat", "bulk"].forEach(k => {
+    const st = fillStats(false, k);
+    const el = b.querySelector('.gb[data-k="' + k + '"]');
+    if(st.total === 0){ el.querySelector(".gn").textContent = "—"; el.querySelector(".gs").textContent = ""; el.classList.remove("done"); allDone = false; return; }
+    el.querySelector(".gn").textContent = st.done + " / " + st.total;
+    el.querySelector(".gs").textContent = st.left === 0 ? "Completed" : st.left + " left";
+    el.classList.toggle("done", st.left === 0);
+    if(st.left > 0) allDone = false;
+  });
+  const rep = b.querySelector(".gr");
+  rep.querySelector(".gn").textContent = allDone ? "Ready" : "Pending";
+  rep.classList.toggle("done", allDone);
+  // the date box: past dates only, for everyone except the admin
+  if(dateInput){ const mx = isAdminUser() ? "" : yesterdayInput(); if(dateInput.max !== mx) dateInput.max = mx; }
+}
 
 /* ---------- Completion: a vehicle is done when it has a trip or a non-trip entry ---------- */
 const DONE_KINDS = ["t12", "t3", "nontrip"];
@@ -2519,6 +2578,7 @@ setInterval(updateFillCounter, 1000);
 async function saveDay(){
   const name = dateSheetName(currentDate);
   if(!name){ flash("Choose a date first"); return; }
+  if(!dateOpen(currentDate)){ flash("আজ ও ভবিষ্যতের তারিখে এখন কাজ করা যাবে না। রিপোর্ট একদিন পরে হয়"); return; }
   // Other users must complete every vehicle of their own group before saving the day. Admin is not restricted.
   if(!isAdminUser()){
     const st = fillStats(true);
@@ -3116,13 +3176,15 @@ function renderTruck(){
 }
 let truckExport = "";
 
+let truckIso = "";
 async function openTruck(){
   const view = document.getElementById("truckView");
   const body = document.getElementById("truckBody");
   view.hidden = false;
   
-  const iso = currentDate || todayInput();
+  const iso = truckIso || currentDate || todayInput();
   const key = iso.slice(0,7);
+  const tvm = document.getElementById("tvMonth"); if(tvm) tvm.value = key;
   if(truckCache[key]){ truckData = truckCache[key]; renderTruck(); }
   else body.innerHTML = "<p>Preparing truck summary…</p>";
   try{
