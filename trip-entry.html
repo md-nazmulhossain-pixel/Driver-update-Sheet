@@ -2624,6 +2624,20 @@ function i_ok(r){ return !!(r && r.ok); }
 setInterval(flushOutbox, 5000);
 window.addEventListener("online", () => scheduleFlush(200));
 
+/* ---------- Day sheet is created when an open date is shown, if it does not exist yet ---------- */
+let ensuredFor = "";
+function ensureDayOnOpen(){
+  if(!SESSION || !currentDate || !allRows.length || !dateOpen(currentDate)) return;
+  const name = dateSheetName(currentDate);
+  if(ensuredFor === name) return;
+  ensuredFor = name;
+  runScript({action: "dayEnsure", sheetName: name, headers: headers,
+             rows: allRows.map(cells => cells.map(v => v == null ? "" : String(v)))})
+    .then(r => { if(!r || !r.ok) ensuredFor = ""; })
+    .catch(() => { ensuredFor = ""; });
+}
+setInterval(ensureDayOnOpen, 2000);
+
 /* ---------- Status board: who has finished, visible to everyone ---------- */
 (function setupGroupBoard(){
   const b = document.createElement("div");
