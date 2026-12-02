@@ -2599,9 +2599,8 @@ async function sendRow(item){
   try{ r = await runScript(base); }catch(e){ return {ok: false, error: String(e)}; }
   if(r && !r.ok && /SHEET_MISSING/.test(r.error || "") && item.sheetName === dateSheetName(currentDate)){
     // the day sheet does not exist yet: create it from the page grid, then send again
-    const grid = {action: "dayEnsure", sheetName: item.sheetName, headers: headers,
-                  rows: allRows.map(cells => cells.map(v => v == null ? "" : String(v)))};
-    try{ const e = await runScript(grid); if(!e || !e.ok) return e || {ok: false}; }catch(e){ return {ok: false}; }
+    const okDay = await ensureDaySheetNow(item.sheetName);
+    if(!okDay) return {ok: false};
     try{ r = await runScript(base); }catch(e){ return {ok: false}; }
   }
   return r;
@@ -2624,17 +2623,29 @@ function i_ok(r){ return !!(r && r.ok); }
 setInterval(flushOutbox, 5000);
 window.addEventListener("online", () => scheduleFlush(200));
 
-/* ---------- Day sheet is created when an open date is shown, if it does not exist yet ---------- */
-let ensuredFor = "";
-function ensureDayOnOpen(){
+/* ---------- Day sheet: created when an open date is shown, filled in small batches ---------- */
+let ensuredFor = "", ensuring = false, ensureRetryAt = 0;
+async function ensureDaySheetNow(name){
+  const c = await runScript({action: "dayEnsure", sheetName: name, headers: headers});
+  if(!c || !c.ok) return false;
+  const grid = allRows.map(cells => cells.map(v => v == null ? "" : String(v)));
+  for(let i = 0; i < grid.length; i += 10){
+    const f = await runScript({action: "dayFill", sheetName: name, headers: headers, rows: grid.slice(i, i + 10)});
+    if(!f || !f.ok) return false;
+  }
+  return true;
+}
+async function ensureDayOnOpen(){
+  if(ensuring || Date.now() < ensureRetryAt) return;
   if(!SESSION || !currentDate || !allRows.length || !dateOpen(currentDate)) return;
   const name = dateSheetName(currentDate);
   if(ensuredFor === name) return;
-  ensuredFor = name;
-  runScript({action: "dayEnsure", sheetName: name, headers: headers,
-             rows: allRows.map(cells => cells.map(v => v == null ? "" : String(v)))})
-    .then(r => { if(!r || !r.ok) ensuredFor = ""; })
-    .catch(() => { ensuredFor = ""; });
+  ensuring = true;
+  try{
+    if(await ensureDaySheetNow(name)) ensuredFor = name;
+    else ensureRetryAt = Date.now() + 60000;
+  }catch(e){ ensureRetryAt = Date.now() + 60000; }
+  finally{ ensuring = false; }
 }
 setInterval(ensureDayOnOpen, 2000);
 
