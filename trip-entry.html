@@ -2577,7 +2577,24 @@ document.getElementById("anPos").addEventListener("change", () => { if(anLast){ 
 const OUTBOX_KEY = "tripOutbox";
 function outboxGet(){ try{ return JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]"); }catch(e){ return []; } }
 function outboxPut(q){ try{ localStorage.setItem(OUTBOX_KEY, JSON.stringify(q)); }catch(e){} }
-const outboxKey = x => x.sheetName + "|" + x.vehicleNo;
+const itemKey = x => x.type ? x.type + "|" + x.sheetName : x.sheetName + "|" + x.vehicleNo;
+const outboxKey = itemKey;
+function queueItem(item){
+  const q = outboxGet();
+  const i = q.findIndex(x => itemKey(x) === itemKey(item));
+  if(i > -1) q[i] = item; else q.push(item);
+  outboxPut(q);
+  scheduleFlush(300);
+}
+function queueGhatBlock(iso){
+  if(!SESSION || !iso || !dateOpen(iso) || ghatCols.name < 0) return;
+  const rows = ghatDayRows(iso).map(r => [r.name, r.stock, r.carry]);
+  queueItem({type: "ghat", sheetName: dateSheetName(iso), col: ghatCols.name + 1, rows: rows, at: Date.now(), tries: 0});
+}
+function queueLock(iso, on){
+  if(!SESSION || !iso || !dateOpen(iso)) return;
+  queueItem({type: "lock", sheetName: dateSheetName(iso), on: !!on, at: Date.now(), tries: 0});
+}
 let flushing = false, flushT = null;
 function scheduleFlush(ms){ clearTimeout(flushT); flushT = setTimeout(flushOutbox, ms); }
 function queueRowSave(idx, h, value){
@@ -2593,10 +2610,28 @@ function queueRowSave(idx, h, value){
   outboxPut(q);
   scheduleFlush(300);
 }
+function runT(p){ return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]); }
+// stock block and stock lock are sent through the same outbox
+async function sendItem(item){
+  if(item.type === "lock"){
+    try{ return await runT(runScript({action: "lockSet", sheetName: item.sheetName, on: item.on})); }
+    catch(e){ return {ok: false}; }
+  }
+  // ghat block
+  const base = {action: "ghatBlock", sheetName: item.sheetName, col: item.col, rows: item.rows};
+  let r;
+  try{ r = await runT(runScript(base)); }catch(e){ return {ok: false}; }
+  if(r && !r.ok && /SHEET_MISSING/.test(r.error || "") && item.sheetName === dateSheetName(currentDate)){
+    const okDay = await ensureDaySheetNow(item.sheetName);
+    if(!okDay) return {ok: false};
+    try{ r = await runT(runScript(base)); }catch(e){ return {ok: false}; }
+  }
+  return r;
+}
 async function sendRow(item){
   const base = {action: "rowSave", sheetName: item.sheetName, vehicleNo: item.vehicleNo, values: item.values};
   let r;
-  try{ r = await runScript(base); }catch(e){ return {ok: false, error: String(e)}; }
+  try{ r = await runT(runScript(base)); }catch(e){ return {ok: false, error: String(e)}; }
   if(r && !r.ok && /SHEET_MISSING/.test(r.error || "") && item.sheetName === dateSheetName(currentDate)){
     // the day sheet does not exist yet: create it from the page grid, then send again
     const okDay = await ensureDaySheetNow(item.sheetName);
@@ -2611,9 +2646,9 @@ async function flushOutbox(){
   try{
     for(const item of outboxGet()){
       const sentAt = item.at;
-      const r = await sendRow(item);
+      const r = item.type ? await sendItem(item) : await sendRow(item);
       let cur = outboxGet();
-      const i = cur.findIndex(x => outboxKey(x) === outboxKey(item));
+      const i = cur.findIndex(x => itemKey(x) === itemKey(item));
       if(!i_ok(r) && i > -1){ cur[i].tries = (cur[i].tries || 0) + 1; outboxPut(cur); continue; }
       if(i > -1 && cur[i].at === sentAt){ cur.splice(i, 1); outboxPut(cur); }
     }
@@ -4264,7 +4299,8 @@ function stockSave(lock){
   const iso = currentDate;
   if(!iso) return;
   ghatStore[iso] = {locked: !!lock, rows: stockCollect(), dirty: true};
-      if(lock){ runScript({action: "lockSet", sheetName: dateSheetName(iso), on: true}).then(r => { if(r && r.ok) pollLocks(); }).catch(() => {}); }
+      queueGhatBlock(iso);
+      queueLock(iso, !!lock);
   ghatSaveStore();
   closeStock();
   refreshGhatUi();
@@ -4281,7 +4317,8 @@ function stockUnlock(){
   if(!iso || !ghatStore[iso]) return;
   ghatStore[iso].locked = false;
   ghatStore[iso].dirty = true;
-  runScript({action: "lockSet", sheetName: dateSheetName(iso), on: false}).then(() => pollLocks()).catch(() => {});
+  queueGhatBlock(iso);
+  queueLock(iso, false);
   ghatSaveStore();
   refreshGhatUi();
   openStock();
@@ -4357,8 +4394,11 @@ async function reloadMain(){
 }
 
 // Refresh every 5 seconds, but only when no cell is being edited and no popup is open
+let lastInteract = 0;
+["keydown","mousedown","input","focusin"].forEach(ev => document.addEventListener(ev, () => { lastInteract = Date.now(); }, true));
 function canAutoRefresh(){
   if(!SESSION) return false;
+  if(Date.now() - lastInteract < 10000) return false;
   if(editing || saving || reloading) return false;
   if(masterOv.classList.contains("show")) return false;
   const a = document.activeElement;
