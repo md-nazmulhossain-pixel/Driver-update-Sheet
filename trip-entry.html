@@ -2633,6 +2633,8 @@ async function ensureDaySheetNow(name){
     const f = await runScript({action: "dayFill", sheetName: name, headers: headers, rows: grid.slice(i, i + 10)});
     if(!f || !f.ok) return false;
   }
+  // the same look as the older day sheets: headings, borders, widths, centred values
+  try{ await runScript({action: "snapshot", mode: "format", sheetName: name, headers: headers}); }catch(e){}
   return true;
 }
 async function ensureDayOnOpen(){
