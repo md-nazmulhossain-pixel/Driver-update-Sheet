@@ -1110,6 +1110,12 @@ input.dinp, #dateInput, #anDate, #perfDate, #rvDate{position:absolute!important;
 /* the old date label ("30 Nov 2026") is hidden; the full formatted date is the only one shown */
 #dateLabel{display:none!important}
 .dwrap, .dlbl{display:inline-flex!important}
+
+/* on the entry page the date sits inside its own box: no second border */
+#datebox .dlbl{border:0!important;background:transparent!important;box-shadow:none!important;padding:6px 8px!important}
+
+#mainReports[hidden]{display:none!important}
+.rpt-open{margin-right:8px}
 </style>
 </head>
 <body class="loggedin">
@@ -1276,7 +1282,7 @@ const CONFIG = {
   SHEET_ID: "1A2vnOdYkMJcWWYHtfPL54i5jF6GFuNFfrlnMbHw9gTw",
   GID: "879425202",
   // Paste the Web App URL from Apps Script here (see the setup notes)
-  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwNIVTWNFYX0YfWChzekd-EZugO0UZQWPj4CKZtHN1153DRtzrFI6NoeJ6-M66t_VP_/exec"
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzLYgg4gR1_h0JmmBOCF9kz3O1kgcA06lkpXpTXy6r6S6_Zh3nZdoIJjTbjOMoF2U9Y/exec"
 };
 
 /* ---------- Session check: uses the Driver Update login (localStorage hv3pin, same site) ---------- */
@@ -1356,7 +1362,7 @@ function tripLogout(){
   const bar = document.getElementById("sbar");
   const touch = matchMedia("(hover: none)").matches;
   const go = act => {
-    if(act === "trip"){ markUsed("trip"); showFly(); return; }
+    if(act === "trip"){ bar.classList.remove("open"); goReport("main"); return; }
     bar.classList.remove("open");
     if(act === "logout") return tripLogout();
     if(act === "refresh") { if(typeof reloadMain === "function") reloadMain(); return; }
@@ -1434,7 +1440,7 @@ function tripLogout(){
       goReport(b.dataset.rep);
     }));
     const tripBtn = bar.querySelector('.sbi[data-act="trip"]');
-    if(tripBtn && !touch) tripBtn.addEventListener("mouseenter", () => { if(bar.classList.contains("open")) showFly(); });
+    window.openReportMenu = btn => { const r = btn.getBoundingClientRect(); fly.style.top = (r.bottom + 8) + "px"; fly.style.right = Math.max(8, window.innerWidth - r.right) + "px"; fly.classList.add("open"); };
     // the list closes only after a choice, or after a click outside the menu and the list
     document.addEventListener("click", e => {
       if(!fly.contains(e.target) && !bar.contains(e.target)) fly.classList.remove("open");
@@ -1923,7 +1929,7 @@ function buildBody(){
   rowText = [];
   allRows.forEach((cells,idx)=>{
     const sv = saved[rowKeys[idx]] || {};
-    const done = headers.some((h,j)=> j>0 && ["t12","t3","nontrip"].includes(kindOf(h)) && sv[h]);
+    const done = rowDone(idx);
     const mineRow = rowIsMine(cells);
     const trCls = [done ? "done" : "", mineRow ? "" : "other"].filter(Boolean).join(" ");
     let tr = `<tr data-idx="${idx}"${trCls ? ` class="${trCls}"` : ""}><td class="sl"></td>`;
@@ -2640,16 +2646,48 @@ async function sendRow(item){
   }
   return r;
 }
+async function sendBatch(b){
+  const payload = {action: "rowBatch", sheetName: b.sheetName, items: b.items.map(it => ({vehicleNo: it.vehicleNo, values: it.values}))};
+  let r;
+  try{ r = await runT(runScript(payload)); }catch(e){ console.warn("rowBatch: no answer", String(e)); return; }
+  if(r && !r.ok && !/SHEET_MISSING/.test(r.error || "")) console.warn("rowBatch failed:", r.error);
+  if(r && !r.ok && /SHEET_MISSING/.test(r.error || "") && b.sheetName === dateSheetName(currentDate)){
+    if(!(await ensureDaySheetNow(b.sheetName))) return;
+    try{ r = await runT(runScript(payload)); }catch(e){ return; }
+  }
+  if(!(r && r.ok)) return;
+  let cur = outboxGet();
+  b.items.forEach(it => {
+    const i = cur.findIndex(x => itemKey(x) === itemKey(it));
+    if(i > -1 && cur[i].at === it.at) cur.splice(i, 1);
+  });
+  outboxPut(cur);
+}
+let flushStart = 0;
 async function flushOutbox(){
-  if(flushing || !SESSION) return;
-  flushing = true;
+  if(!SESSION) return;
+  if(flushing && Date.now() - flushStart < 90000) return;
+  flushing = true; flushStart = Date.now();
   try{
-    for(const item of outboxGet()){
+    const pending = outboxGet();
+    // vehicle rows of the same day go together, ten at a time, three requests at once
+    const bySheet = {};
+    pending.filter(x => !x.type).forEach(x => { (bySheet[x.sheetName] = bySheet[x.sheetName] || []).push(x); });
+    const batches = [];
+    Object.keys(bySheet).forEach(sn => {
+      const arr = bySheet[sn];
+      for(let i = 0; i < arr.length; i += 10) batches.push({sheetName: sn, items: arr.slice(i, i + 10)});
+    });
+    let next = 0;
+    const worker = async () => { while(next < batches.length){ await sendBatch(batches[next++]); } };
+    await Promise.all([worker(), worker(), worker()]);
+    // stock blocks and stock locks, one by one
+    for(const item of outboxGet().filter(x => x.type)){
       const sentAt = item.at;
-      const r = item.type ? await sendItem(item) : await sendRow(item);
+      const r = await sendItem(item);
       let cur = outboxGet();
       const i = cur.findIndex(x => itemKey(x) === itemKey(item));
-      if(!i_ok(r) && i > -1){ cur[i].tries = (cur[i].tries || 0) + 1; outboxPut(cur); continue; }
+      if(!i_ok(r)){ if(i > -1){ cur[i].tries = (cur[i].tries || 0) + 1; outboxPut(cur); } continue; }
       if(i > -1 && cur[i].at === sentAt){ cur.splice(i, 1); outboxPut(cur); }
     }
   } finally { flushing = false; }
@@ -2661,15 +2699,15 @@ window.addEventListener("online", () => scheduleFlush(200));
 /* ---------- Day sheet: created when an open date is shown, filled in small batches ---------- */
 let ensuredFor = "", ensuring = false, ensureRetryAt = 0;
 async function ensureDaySheetNow(name){
-  const c = await runScript({action: "dayEnsure", sheetName: name, headers: headers});
+  const c = await runT(runScript({action: "dayEnsure", sheetName: name, headers: headers}));
   if(!c || !c.ok) return false;
   const grid = allRows.map(cells => cells.map(v => v == null ? "" : String(v)));
   for(let i = 0; i < grid.length; i += 10){
-    const f = await runScript({action: "dayFill", sheetName: name, headers: headers, rows: grid.slice(i, i + 10)});
+    const f = await runT(runScript({action: "dayFill", sheetName: name, headers: headers, rows: grid.slice(i, i + 10)}));
     if(!f || !f.ok) return false;
   }
   // the same look as the older day sheets: headings, borders, widths, centred values
-  try{ await runScript({action: "snapshot", mode: "format", sheetName: name, headers: headers}); }catch(e){}
+  try{ await runT(runScript({action: "snapshot", mode: "format", sheetName: name, headers: headers})); }catch(e){}
   return true;
 }
 async function ensureDayOnOpen(){
@@ -2988,6 +3026,47 @@ function enhanceDates(){
 setInterval(enhanceDates, 1000);
 document.addEventListener("click", () => document.querySelectorAll(".mpop.open").forEach(x => x.classList.remove("open")));
 
+/* ---------- Reports button: on every report page, and next to Edit on the entry page ---------- */
+function openReportMenu(btn){
+  const f = document.getElementById("tripFly"); if(!f) return;
+  const r = btn.getBoundingClientRect();
+  f.style.top = (r.bottom + 8) + "px";
+  f.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+  f.classList.add("open");
+}
+function ensureReportButtons(){
+  ["reportView", "truckView", "analysisView", "perfView"].forEach(id => {
+    const v = document.getElementById(id);
+    const bar = v && v.querySelector(".rv-bar");
+    if(!bar) return;
+    let b = bar.querySelector(".rpt-open");
+    if(!b){
+      b = document.createElement("button");
+      b.type = "button"; b.className = "rv-btn rpt-open"; b.textContent = "Reports ▾";
+      b.addEventListener("click", e => { e.stopPropagation(); openReportMenu(b); });
+    }
+    // the Reports button sits right after the Print button
+    const pr = [...bar.querySelectorAll("button")].find(x => x !== b && x.textContent.trim() === "Print");
+    if(pr){ if(pr.nextElementSibling !== b) pr.insertAdjacentElement("afterend", b); }
+    else if(!b.parentNode) bar.appendChild(b);
+  });
+  // on the entry page: right after the Edit button
+  const edit = [...document.querySelectorAll("button")].find(x => x.textContent.trim() === "Edit");
+  let mb = document.getElementById("mainReports");
+  if(edit && !mb){
+    mb = document.createElement("button");
+    mb.id = "mainReports"; mb.type = "button"; mb.textContent = "Reports ▾";
+    mb.className = edit.className;
+    mb.addEventListener("click", e => { e.stopPropagation(); openReportMenu(mb); });
+    edit.insertAdjacentElement("afterend", mb);
+  }
+  const rv = document.getElementById("reportView"), tv = document.getElementById("truckView"), av = document.getElementById("analysisView"), pv = document.getElementById("perfView");
+  const inRep = (rv && getComputedStyle(rv).display !== "none") || (tv && getComputedStyle(tv).display !== "none") || (av && !av.hidden) || (pv && !pv.hidden);
+  if(mb) mb.hidden = !SESSION || !!inRep;
+}
+setInterval(ensureReportButtons, 1000);
+
+
 /* ---------- Completion: a vehicle is done when it has a trip or a non-trip entry ---------- */
 const DONE_KINDS = ["t12", "t3", "nontrip"];
 function isAdminUser(){ return !!SESSION && SESSION.trip === "admin"; }
@@ -3227,7 +3306,8 @@ function summarizeRows(hdr, body){
     const cap = g(r,iCap), loc = g(r,iLoc), sub = g(r,iSub);
     if(!cap && !loc) return;
     const nt = g(r,iNt);
-    const t1 = g(r,i1)!==""?1:0, t2 = g(r,i2)!==""?1:0, t3 = g(r,i3)!==""?1:0;
+    const tv = x => { if(x==="") return 0; const v = parseFloat(String(x).replace(/,/g,"")); return isNaN(v) ? 1 : v; };
+    const t1 = tv(g(r,i1)), t2 = tv(g(r,i2)), t3 = tv(g(r,i3));
     const key = cap + "|||" + loc + "|||" + sub;
     if(!groups.has(key)) groups.set(key, {cap, loc, sub, acc: repBlank()});
     const acc = groups.get(key).acc;
@@ -3318,9 +3398,14 @@ function repTable(groups, inline, mode){
     const base = kind === "tot" ? ST.tot : (kind === "grand" ? ST.grand : ST.td);
     const ntA = kind ? A(base,"") : A(ST.nt,"c-nt");
     const vA  = kind ? A(base,"") : A(ST.veh,"c-veh");
-    return c(acc.qty, A(base,"")) + c(n(acc.t1), A(base,"")) +
+    const isSub = mode === "subs";
+    const t23 = "";
+    const mid = isSub
+      ? c(acc.qty, vA) + c(n(gv.stock), A(base,"")) + c(n(gv.carry), A(base,""))
+      : c(acc.qty, vA) + c(n(acc.t2), A(base,"")) + c(n(acc.t3), A(base,""));
+    return c(acc.qty, A(base,"")) + c(n(acc.t1), A(base,"")) + t23 +
       REP_CODES.map(k=>c(n(acc.codes[k]), A(base,""))).join("") +
-      c(n(acc.nt), ntA) + c(acc.qty, vA) + c(n(gv.stock), A(base,"")) + c(n(gv.carry), A(base,"")) +
+      c(n(acc.nt), ntA) + mid +
       c(n(acc.tot), A(base,"")) + c("", A(base,""));
   }
   const th = t => `<th${A(ST.th,"")}>${t}</th>`;
@@ -3331,7 +3416,7 @@ function repTable(groups, inline, mode){
       : `${th("Truck<br>Capacity")}${th("Position")}`;
   const head = `<tr>${labelHead}${th("Truck Qty")}${th("Delivered<br>1st Trip")}` +
     REP_CODES.map(k=>th(`${REP_LABELS[k]}<br>${k}`)).join("") +
-    `${th("Total Non Trip")}${th("Total Vehicle")}${th("Stock<br>Bag")}${th("Carrying<br>Bag")}${th("Total Trip")}${th("Remarks")}</tr>`;
+    `${th("Total Non Trip")}${th("Total Vehicle")}${mode === "subs" ? th("Stock<br>Bag") + th("Carrying<br>Bag") : th("2nd<br>Trip") + th("3rd<br>Trip")}${th("Total Trip")}${th("Remarks")}</tr>`;
   const labelCells = g => {
     if(mode === "pos") return `<td${A(ST.l,"l")}>${esc(g.loc||"—")}</td>${subCell(g)}<td${A(ST.l,"l")}>${esc(g.cap||"—")}</td>`;
     if(mode === "subs") return `<td${A(ST.td,"")}>${g.serial}</td>${subCell(g)}`;
