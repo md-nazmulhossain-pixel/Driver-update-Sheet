@@ -1116,6 +1116,19 @@ input.dinp, #dateInput, #anDate, #perfDate, #rvDate{position:absolute!important;
 
 #mainReports[hidden]{display:none!important}
 .rpt-open{margin-right:8px}
+
+/* stock box: sits above the status capsules and matches their glass look */
+body:has(#stockOv.show) #groupBoard{display:none!important}
+#stockOv .md{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(238,242,255,.94))!important;border:1px solid rgba(255,255,255,.9);border-radius:20px!important;box-shadow:0 30px 60px rgba(30,27,75,.32),inset 0 1px 0 #fff;color:#1e1b4b}
+#stockOv .mdh h2{color:#312e81;font-weight:800;letter-spacing:.2px}
+#stockOv .stk{border-collapse:separate;border-spacing:0 4px;width:100%}
+#stockOv .stk th{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:12px;padding:8px;border:0}
+#stockOv .stk th:first-child{border-radius:10px 0 0 10px}
+#stockOv .stk th:last-child{border-radius:0 10px 10px 0}
+#stockOv .stk td{padding:4px 6px;border:0}
+#stockOv .stk td.ghatname{font-weight:800;color:#1e1b4b}
+#stockOv .stk input{border:1px solid #c7d2fe;border-radius:10px;padding:6px 8px;background:#fff;color:#111827;box-shadow:inset 0 2px 4px rgba(79,70,229,.08)}
+#stockOv .stk input:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.25)}
 </style>
 </head>
 <body class="loggedin">
@@ -2545,11 +2558,11 @@ async function renderAnalysis(iso, monthMode){
 }
 function openAnalysis(){
   const v = document.getElementById("analysisView");
-  const iso = currentDate || "";
-  document.getElementById("anDate").value = iso;
-  document.getElementById("anMonth").value = (iso || yesterdayInput()).slice(0, 7);
+  const mon = yesterdayInput().slice(0, 7);
+  document.getElementById("anDate").value = "";
+  document.getElementById("anMonth").value = mon;
   v.hidden = false;
-  renderAnalysis(iso || yesterdayInput(), !iso);
+  renderAnalysis(mon + "-01", true);
 }
 function exportAnalysisXls(){
   if(!analysisExport) return;
@@ -2593,9 +2606,11 @@ function queueItem(item){
   scheduleFlush(300);
 }
 function queueGhatBlock(iso){
-  if(!SESSION || !iso || !dateOpen(iso) || ghatCols.name < 0) return;
+  if(!SESSION || !iso || !dateOpen(iso)) return;
   const rows = ghatDayRows(iso).map(r => [r.name, r.stock, r.carry]);
-  queueItem({type: "ghat", sheetName: dateSheetName(iso), col: ghatCols.name + 1, rows: rows, at: Date.now(), tries: 0});
+  // the ghat block goes to column S of the day sheet (where the sheet keeps it), even when the page does not show those columns
+  const col = ghatCols.name >= 0 ? ghatCols.name + 1 : 19;
+  queueItem({type: "ghat", sheetName: dateSheetName(iso), col: col, rows: rows, at: Date.now(), tries: 0});
 }
 function queueLock(iso, on){
   if(!SESSION || !iso || !dateOpen(iso)) return;
@@ -2691,6 +2706,23 @@ async function flushOutbox(){
       if(i > -1 && cur[i].at === sentAt){ cur.splice(i, 1); outboxPut(cur); }
     }
   } finally { flushing = false; }
+  pruneSynced();
+}
+// When every change of a day has reached its sheet, the browser stops keeping its own copy:
+// the sheet is shown, so the browser and the sheet can no longer disagree.
+function pruneSynced(){
+  if(!SESSION || !currentDate) return;
+  const name = dateSheetName(currentDate);
+  if(outboxGet().some(x => x.sheetName === name)) return;
+  if(!tabExists(name)) return;
+  // the stock box takes its values from the sheet again
+  if(ghatStore[currentDate]){ delete ghatStore[currentDate]; ghatSaveStore(); }
+  const all = savedAll();
+  if(all[currentDate] && Object.keys(all[currentDate]).length){
+    delete all[currentDate];
+    saveAll(all);
+    if(typeof reloadMain === "function") reloadMain();
+  }
 }
 function i_ok(r){ return !!(r && r.ok); }
 setInterval(flushOutbox, 5000);
@@ -2699,15 +2731,18 @@ window.addEventListener("online", () => scheduleFlush(200));
 /* ---------- Day sheet: created when an open date is shown, filled in small batches ---------- */
 let ensuredFor = "", ensuring = false, ensureRetryAt = 0;
 async function ensureDaySheetNow(name){
-  const c = await runT(runScript({action: "dayEnsure", sheetName: name, headers: headers}));
+  // the ghat block (Ghat Name, Stock Bag, Carrying Bag) is not copied into a new day sheet: a new day starts blank
+  const keep = headers.map((h, j) => j).filter(j => !/ghat\s*name|stock\s*bag|carry/i.test(String(headers[j] || "")));
+  const hdr = keep.map(j => headers[j]);
+  const c = await runT(runScript({action: "dayEnsure", sheetName: name, headers: hdr}));
   if(!c || !c.ok) return false;
-  const grid = allRows.map(cells => cells.map(v => v == null ? "" : String(v)));
+  const grid = allRows.map(cells => keep.map(j => (cells[j] == null ? "" : String(cells[j]))));
   for(let i = 0; i < grid.length; i += 10){
-    const f = await runT(runScript({action: "dayFill", sheetName: name, headers: headers, rows: grid.slice(i, i + 10)}));
+    const f = await runT(runScript({action: "dayFill", sheetName: name, headers: hdr, rows: grid.slice(i, i + 10)}));
     if(!f || !f.ok) return false;
   }
   // the same look as the older day sheets: headings, borders, widths, centred values
-  try{ await runT(runScript({action: "snapshot", mode: "format", sheetName: name, headers: headers})); }catch(e){}
+  try{ await runT(runScript({action: "snapshot", mode: "format", sheetName: name, headers: hdr})); }catch(e){}
   return true;
 }
 async function ensureDayOnOpen(){
@@ -2881,11 +2916,11 @@ async function renderPerf(iso, monthMode){
 }
 function openPerf(){
   const v = document.getElementById("perfView");
-  const iso = currentDate || "";
-  document.getElementById("perfDate").value = iso;
-  document.getElementById("perfMonth").value = (iso || yesterdayInput()).slice(0, 7);
+  const mon = yesterdayInput().slice(0, 7);
+  document.getElementById("perfDate").value = "";
+  document.getElementById("perfMonth").value = mon;
   v.hidden = false;
-  renderPerf(iso || yesterdayInput(), !iso);
+  renderPerf(mon + "-01", true);
 }
 function reportDoc(title, html){
   return '<!doctype html><html><head><meta charset="utf-8"><title>' + anEsc(title) + '</title><style>'
@@ -3400,8 +3435,13 @@ function repTable(groups, inline, mode){
     const vA  = kind ? A(base,"") : A(ST.veh,"c-veh");
     const isSub = mode === "subs";
     const t23 = "";
+    // plain numbers (no thousands separator); the grand total row adds up every ghat
+    const clean = x => String(x == null ? "" : x).replace(/,/g, "").trim();
+    const sumG = key => Object.values(reportGhat || {}).reduce((t, x) => { const v = parseFloat(clean(x && x[key])); return t + (isNaN(v) ? 0 : v); }, 0);
+    const stockV = kind === "grand" ? sumG("stock") : clean(gv.stock);
+    const carryV = kind === "grand" ? sumG("carry") : clean(gv.carry);
     const mid = isSub
-      ? c(acc.qty, vA) + c(n(gv.stock), A(base,"")) + c(n(gv.carry), A(base,""))
+      ? c(acc.qty, vA) + c(stockV, A(base,"")) + c(carryV, A(base,""))
       : c(acc.qty, vA) + c(n(acc.t2), A(base,"")) + c(n(acc.t3), A(base,""));
     return c(acc.qty, A(base,"")) + c(n(acc.t1), A(base,"")) + t23 +
       REP_CODES.map(k=>c(n(acc.codes[k]), A(base,""))).join("") +
@@ -3641,7 +3681,8 @@ function truckAbsorbDay(veh, day, g){
       rec.nonDays++;
       if(code) rec.codes[code]++;
     } else {
-      const n = [get(r,i1), get(r,i2), get(r,i3)].filter(x => x !== "").length;
+      const tn = x => { if(x === "") return 0; const v = parseFloat(String(x).replace(/,/g, "")); return isNaN(v) ? 1 : v; };
+      const n = tn(get(r,i1)) + tn(get(r,i2)) + tn(get(r,i3));
       if(n){
         rec.days.set(day, n);
         rec.tripTotal += n;
@@ -4304,7 +4345,7 @@ function ghatMapFromGrid(grid){
   grid.slice(h+1).forEach(r=>{
     const name = String(r[nI]||"").trim();
     if(!name || /^ghat\s*name$/i.test(name)) return;
-    out[name.toLowerCase()] = {stock: String(r[sI]||""), carry: String(r[cI]||"")};
+    out[name.toLowerCase()] = {stock: String(r[sI]||"").replace(/,/g, "").trim(), carry: String(r[cI]||"").replace(/,/g, "").trim()};
   });
   return out;
 }
