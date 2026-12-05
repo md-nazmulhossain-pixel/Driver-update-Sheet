@@ -1129,6 +1129,10 @@ body:has(#stockOv.show) #groupBoard{display:none!important}
 #stockOv .stk td.ghatname{font-weight:800;color:#1e1b4b}
 #stockOv .stk input{border:1px solid #c7d2fe;border-radius:10px;padding:6px 8px;background:#fff;color:#111827;box-shadow:inset 0 2px 4px rgba(79,70,229,.08)}
 #stockOv .stk input:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.25)}
+
+/* a summary row whose vehicles are not all done is marked yellow (the cells keep their own colours otherwise) */
+tr.inc td{background:#fde68a !important}
+.inc-c{background:#fde68a !important}
 </style>
 </head>
 <body class="loggedin">
@@ -2543,7 +2547,7 @@ function analysisHtml(data, exp){
     data.days.forEach(dd => dd.groups.forEach(g => { if(inSec(g)){ caps.set(g.cap, repCapNum(g.cap)); subs.add(g.sub || "—"); } }));
     if(!subs.size) return;
     const capList = [...caps.keys()].sort((x, y) => caps.get(x) - caps.get(y));
-    const subList = [...subs].sort((x, y) => x.localeCompare(y, "en", {sensitivity: "base"}));
+    const subList = (key === "ghat" && !pos) ? ["All Ghat"] : [...subs].sort((x, y) => x.localeCompare(y, "en", {sensitivity: "base"}));
     const NC = NCOL;
     let sec = "";
     let _unused = "<tr><td colspan=\"4\" style=\"" + B + "background:#ffffff;font-weight:bold;font-size:14pt;text-align:left;padding:6px 10px\">" + anEsc(monthName) + "</td>"
@@ -2554,7 +2558,7 @@ function analysisHtml(data, exp){
     data.days.forEach((dd, di) => {
       subList.forEach(sub => {
       const bgSub = typeof subColor === "function" ? subColor(sub) : "#e5e7eb";
-        const groupsHere = [...dd.groups.values()].filter(g => inSec(g) && (g.sub || "—") === sub);
+        const groupsHere = (key === "ghat" && !pos) ? mergeCapAll(dd, inSec) : [...dd.groups.values()].filter(g => inSec(g) && (g.sub || "—") === sub);
         if(!groupsHere.length) return;
         const byCap = new Map(groupsHere.map(g => [g.cap, g]));
         capList.forEach((cap, i) => {
@@ -3127,6 +3131,15 @@ function openReportMenu(btn){
   f.style.right = Math.max(8, window.innerWidth - r.right) + "px";
   f.classList.add("open");
 }
+// all ghats of one day added up by capacity (used when All positions is chosen)
+function mergeCapAll(dd, inSec){
+  const agg = new Map();
+  [...dd.groups.values()].filter(inSec).forEach(g => {
+    if(!agg.has(g.cap)) agg.set(g.cap, {cap: g.cap, loc: g.loc, sub: "All Ghat", acc: repBlank()});
+    repAdd(agg.get(g.cap).acc, g.acc);
+  });
+  return [...agg.values()];
+}
 function ensureReportButtons(){
   ["reportView", "truckView", "analysisView", "perfView"].forEach(id => {
     const v = document.getElementById(id);
@@ -3498,9 +3511,11 @@ function repTable(groups, inline, mode){
     const sumG = key => Object.values(reportGhat || {}).reduce((t, x) => { const v = parseFloat(clean(x && x[key])); return t + (isNaN(v) ? 0 : v); }, 0);
     const stockV = kind === "grand" ? sumG("stock") : clean(gv.stock);
     const carryV = kind === "grand" ? sumG("carry") : clean(gv.carry);
+    const incV = !kind && acc.done < acc.qty;
+    const vA2 = incV ? (inline ? ' style="background:#fde68a"' : ' class="c-veh inc-c"') : vA;
     const mid = isSub
-      ? c(acc.done, vA) + c(stockV, A(base,"")) + c(carryV, A(base,""))
-      : c(acc.done, vA) + c(n(acc.t2), A(base,"")) + c(n(acc.t3), A(base,""));
+      ? c(acc.done, vA2) + c(stockV, A(base,"")) + c(carryV, A(base,""))
+      : c(acc.done, vA2) + c(n(acc.t2), A(base,"")) + c(n(acc.t3), A(base,""));
     return c(acc.qty, A(base,"")) + c(n(acc.t1), A(base,"")) + t23 +
       REP_CODES.map(k=>c(n(acc.codes[k]), A(base,""))).join("") +
       c(n(acc.nt), ntA) + mid +
@@ -3530,9 +3545,9 @@ function repTable(groups, inline, mode){
   const spanReal = mode === "subs" ? 2 : span;
   let body = "";
   if(mode === "subs"){
-    body = details.map(g=>`<tr${g.acc.done < g.acc.qty ? ' style="background:#fde68a"' : ""}>${labelCells(g)}${cells(g.acc, null, g.sub)}</tr>`).join("");
+    body = details.map(g=>`<tr${g.acc.done < g.acc.qty ? ' class="inc"' : ""}>${labelCells(g)}${cells(g.acc, null, g.sub)}</tr>`).join("");
   } else {
-    body = details.map(g=>`<tr${g.acc.done < g.acc.qty ? ' style="background:#fde68a"' : ""}>${labelCells(g)}${cells(g.acc, null, g.sub)}</tr>`).join("");
+    body = details.map(g=>`<tr${g.acc.done < g.acc.qty ? ' class="inc"' : ""}>${labelCells(g)}${cells(g.acc, null, g.sub)}</tr>`).join("");
     body += totList.map(([loc,a])=>`<tr${inline?"":' class="tot"'}><td${A(ST.tot,"l")} colspan="${spanReal}">Total ${esc(loc)} ${/bulk/i.test(loc)?"Carrier":"Truck"}</td>${cells(a,"tot")}</tr>`).join("");
   }
   body += `<tr${inline?"":' class="grand"'}><td${A(ST.grand,"l")} colspan="${spanReal}">Grand Total</td>${cells(grand,"grand")}</tr>`;
@@ -3783,7 +3798,9 @@ function truckTable(data, pos, inline){
       || truckCapNum(a.info.cap)-truckCapNum(b.info.cap) || String(a.info.cat).localeCompare(String(b.info.cat))
       || a.vno.localeCompare(b.vno, "en", {numeric:true}));
   } else {
-    recs.sort((a,b) => truckLocRank(a.info.pos)-truckLocRank(b.info.pos) || truckCapNum(a.info.cap)-truckCapNum(b.info.cap)
+    recs.sort((a,b) => truckLocRank(a.info.pos)-truckLocRank(b.info.pos)
+      || (/ghat/i.test(a.info.pos) ? String(a.info.sub||"").localeCompare(String(b.info.sub||""), "en", {sensitivity:"base"}) : 0)
+      || truckCapNum(a.info.cap)-truckCapNum(b.info.cap)
       || String(a.info.cat).localeCompare(String(b.info.cat)) || a.vno.localeCompare(b.vno, "en", {numeric:true}));
   }
   const TH = inline ? 'style="border:1px solid #444;background:#f3f4f6;font-weight:bold;font-size:8pt;text-align:center;vertical-align:middle;padding:2px"' : "";
