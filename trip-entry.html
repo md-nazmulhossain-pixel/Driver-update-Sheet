@@ -1850,6 +1850,19 @@ function setVal(idx, h, value){
   all[currentDate][rk][h] = value;
   saveAll(all);
   queueRowSave(idx, h, value);
+  // Short Status follows Non Trip: it is stored and sent with the same change
+  if(kindOf(h) === "nontrip"){
+    const shK = headers.find(x => kindOf(x) === "short");
+    if(shK){
+      const all2 = savedAll();
+      all2[currentDate] = all2[currentDate] || {};
+      all2[currentDate][rk] = all2[currentDate][rk] || {};
+      const sv2 = (value && SHORT_MAP[value]) ? SHORT_MAP[value] : "";
+      all2[currentDate][rk][shK] = sv2;
+      saveAll(all2);
+      queueRowSave(idx, shK, sv2);
+    }
+  }
 
   const sv = all[currentDate][rk];
   rowText[idx] = (allRows[idx].join(" ") + " " + entryHeads.map(eh=>sv[eh]||"").join(" ")).toLowerCase();
@@ -2434,15 +2447,33 @@ function anEsc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, c => ({"
 // Day sheets are read once and kept for a few minutes, so opening the report is instant
 const anDayCache = new Map();
 const anCacheData = new Map();
+// a day is complete when every vehicle has a 1st Trip or a Non Trip entry
+function dayCompleteOf(hdr, body){
+  const H = hdr.map(x => String(x || "").replace(/\s+/g, " ").trim());
+  const iV = H.findIndex(h => /vehicle\s*no/i.test(h));
+  const i1 = H.findIndex(h => /^1st\s*trip$/i.test(h));
+  const iN = H.findIndex(h => /^non\s*trip$/i.test(h));
+  if(iV < 0) return false;
+  let total = 0, done = 0;
+  body.forEach(r => {
+    const v = String(r[iV] == null ? "" : r[iV]).trim();
+    if(!v) return;
+    total++;
+    const a = i1 > -1 ? String(r[i1] == null ? "" : r[i1]).trim() : "";
+    const b = iN > -1 ? String(r[iN] == null ? "" : r[iN]).trim() : "";
+    if(a || b) done++;
+  });
+  return total > 0 && done === total;
+}
 async function anDayGroups(nm){
   const hit = anDayCache.get(nm);
   if(hit && Date.now() - hit.at < 300000) return hit.groups;
   const {hdr, body} = parseGrid(await loadNamedGrid(nm));
   const groups = summarizeRows(hdr, body);
-  anDayCache.set(nm, {at: Date.now(), groups: groups});
+  anDayCache.set(nm, {at: Date.now(), groups: groups, complete: dayCompleteOf(hdr, body)});
   return groups;
 }
-async function collectAnalysis(iso, monthMode){
+async function collectAnalysis(iso, monthMode, completeOnly){
   await refreshSheetNames();
   const d = new Date(iso + "T00:00:00");
   const y = d.getFullYear(), mo = d.getMonth(), upto = d.getDate();
@@ -2452,7 +2483,11 @@ async function collectAnalysis(iso, monthMode){
   for(let day = from; day <= to; day++){
     const nm = dateSheetName(y + "-" + String(mo + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0"));
     if(!tabExists(nm)) continue;
-    try{ days.push({day: day, groups: await anDayGroups(nm)}); }
+    try{
+      const groups = await anDayGroups(nm);
+      if(completeOnly && !(anDayCache.get(nm) || {}).complete) continue;
+      days.push({day: day, groups: groups});
+    }
     catch(e){ /* a day that cannot be read is left out */ }
   }
   const data = {iso: iso, y: y, mo: mo, upto: monthMode ? lastDay : upto, days: days, monthMode: !!monthMode};
@@ -2460,7 +2495,7 @@ async function collectAnalysis(iso, monthMode){
   return data;
 }
 async function prefetchAnalysis(iso){
-  try{ await collectAnalysis(iso, false); }catch(e){ /* tried again when opened */ }
+  try{ await collectAnalysis(iso, false, true); }catch(e){ /* tried again when opened */ }
 }
 let anLast = null;
 function anPosValue(){ const el = document.getElementById("anPos"); return el ? el.value : ""; }
@@ -2549,7 +2584,7 @@ async function renderAnalysis(iso, monthMode){
     body.innerHTML = "<p>Preparing Trip Analysis…</p>";
   }
   try{
-    anLast = await collectAnalysis(iso, monthMode);
+    anLast = await collectAnalysis(iso, monthMode, true);
     body.innerHTML = analysisHtml(anLast, false);
     analysisExport = analysisHtml(anLast, true);
   }catch(err){
@@ -2716,7 +2751,7 @@ function pruneSynced(){
   if(outboxGet().some(x => x.sheetName === name)) return;
   if(!tabExists(name)) return;
   // the stock box takes its values from the sheet again
-  if(ghatStore[currentDate]){ delete ghatStore[currentDate]; ghatSaveStore(); }
+
   const all = savedAll();
   if(all[currentDate] && Object.keys(all[currentDate]).length){
     delete all[currentDate];
@@ -2731,6 +2766,28 @@ window.addEventListener("online", () => scheduleFlush(200));
 /* ---------- Day sheet: created when an open date is shown, filled in small batches ---------- */
 let ensuredFor = "", ensuring = false, ensureRetryAt = 0;
 async function ensureDaySheetNow(name){
+  // fast path: copy the nearest earlier day sheet inside Google, then clear its trip and carry columns
+  try{
+    await refreshSheetNames();
+    const m = name.match(/^(\d{2})-(\d{2})-(\d{2})$/);
+    if(m){
+      const t = new Date(2000 + +m[3], +m[2] - 1, +m[1]);
+      let from = "";
+      for(let k = 1; k <= 14 && !from; k++){
+        const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - k);
+        const nm = dateSheetName(d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()));
+        if(tabExists(nm)) from = nm;
+      }
+      if(from){
+        const r = await runT(runScript({action: "copyDay", from: from, to: name}));
+        if(r && (r.ok || /exists/.test(r.error || ""))){
+          if(typeof reloadMain === "function") reloadMain();
+          return true;
+        }
+        console.warn("copyDay failed for " + name + " from " + from + ":", r && r.error);
+      }
+    }
+  }catch(e){ console.warn("copyDay error:", String(e)); }
   // the ghat block (Ghat Name, Stock Bag, Carrying Bag) is not copied into a new day sheet: a new day starts blank
   const keep = headers.map((h, j) => j).filter(j => !/ghat\s*name|stock\s*bag|carry/i.test(String(headers[j] || "")));
   const hdr = keep.map(j => headers[j]);
@@ -2878,7 +2935,8 @@ function perfTableHtml(title, rows, mode, days, exp){
 }
 function perfHtml(data, exp){
   const posSel = document.getElementById("perfPos") ? document.getElementById("perfPos").value : "";
-  const days = data.monthMode ? new Date(data.y, data.mo + 1, 0).getDate() : 1;
+  // average per day = total ÷ the number of days that have a saved sheet in the period
+  const days = data.monthMode ? Math.max(1, data.days.length) : 1;
   const period = data.monthMode ? AN_MON[data.mo] + "-" + data.y : String(data.upto).padStart(2, "0") + "-" + AN_MON[data.mo] + "-" + data.y;
   let html = "";
   const block = (t, rows) => {
@@ -2907,7 +2965,7 @@ async function renderPerf(iso, monthMode){
     perfFrameSet(perfExport);
   } else body.innerHTML = "<p>Preparing Performance Report…</p>";
   try{
-    perfLast = await collectAnalysis(iso, monthMode);
+    perfLast = await collectAnalysis(iso, monthMode, true);
     perfExport = perfHtml(perfLast, true);
     perfFrameSet(perfExport);
   }catch(err){
@@ -3312,9 +3370,9 @@ function dashValue(idx, h){
 const REP_CODES = ["LO","WS","NR","WFL","WFP","DL","DA","DS","DP","TP","OT","ACC"];
 const REP_LABELS = {LO:"Lack of Order",WS:"Workshop",NR:"Not Return",WFL:"Wait for Load",WFP:"Wait for Program",
   DL:"Driver Leave",DA:"Driver Absent",DS:"Driver Short",DP:"Driver Problem",TP:"Tyre Problem",OT:"Others",ACC:"Accident"};
-function repBlank(){ return {qty:0,t1:0,t2:0,t3:0,tot:0,nt:0,codes:Object.fromEntries(REP_CODES.map(c=>[c,0])),stock:"",carry:""}; }
+function repBlank(){ return {qty:0,done:0,t1:0,t2:0,t3:0,tot:0,nt:0,codes:Object.fromEntries(REP_CODES.map(c=>[c,0])),stock:"",carry:""}; }
 function repAdd(a,o){
-  a.qty+=o.qty; a.t1+=o.t1; a.t2+=o.t2; a.t3+=o.t3; a.tot+=o.tot; a.nt+=o.nt;
+  a.qty+=o.qty; a.done+=o.done; a.t1+=o.t1; a.t2+=o.t2; a.t3+=o.t3; a.tot+=o.tot; a.nt+=o.nt;
   REP_CODES.forEach(c=>a.codes[c]+=o.codes[c]);
   if(!a.stock && o.stock) a.stock = o.stock;
   if(!a.carry && o.carry) a.carry = o.carry;
@@ -3349,7 +3407,7 @@ function summarizeRows(hdr, body){
     const sk = g(r,iStock), ck = g(r,iCarry);
     if(!acc.stock && sk) acc.stock = sk;
     if(!acc.carry && ck) acc.carry = ck;
-    acc.qty++; acc.t1+=t1; acc.t2+=t2; acc.t3+=t3; acc.tot+=t1+t2+t3;
+    acc.qty++; if(t1>0 || nt!=="") acc.done++; acc.t1+=t1; acc.t2+=t2; acc.t3+=t3; acc.tot+=t1+t2+t3;
     if(nt!==""){
       acc.nt++;
       const c = SHORT_MAP[nt];
@@ -3441,8 +3499,8 @@ function repTable(groups, inline, mode){
     const stockV = kind === "grand" ? sumG("stock") : clean(gv.stock);
     const carryV = kind === "grand" ? sumG("carry") : clean(gv.carry);
     const mid = isSub
-      ? c(acc.qty, vA) + c(stockV, A(base,"")) + c(carryV, A(base,""))
-      : c(acc.qty, vA) + c(n(acc.t2), A(base,"")) + c(n(acc.t3), A(base,""));
+      ? c(acc.done, vA) + c(stockV, A(base,"")) + c(carryV, A(base,""))
+      : c(acc.done, vA) + c(n(acc.t2), A(base,"")) + c(n(acc.t3), A(base,""));
     return c(acc.qty, A(base,"")) + c(n(acc.t1), A(base,"")) + t23 +
       REP_CODES.map(k=>c(n(acc.codes[k]), A(base,""))).join("") +
       c(n(acc.nt), ntA) + mid +
@@ -3472,9 +3530,9 @@ function repTable(groups, inline, mode){
   const spanReal = mode === "subs" ? 2 : span;
   let body = "";
   if(mode === "subs"){
-    body = details.map(g=>`<tr>${labelCells(g)}${cells(g.acc, null, g.sub)}</tr>`).join("");
+    body = details.map(g=>`<tr${g.acc.done < g.acc.qty ? ' style="background:#fde68a"' : ""}>${labelCells(g)}${cells(g.acc, null, g.sub)}</tr>`).join("");
   } else {
-    body = details.map(g=>`<tr>${labelCells(g)}${cells(g.acc, null, g.sub)}</tr>`).join("");
+    body = details.map(g=>`<tr${g.acc.done < g.acc.qty ? ' style="background:#fde68a"' : ""}>${labelCells(g)}${cells(g.acc, null, g.sub)}</tr>`).join("");
     body += totList.map(([loc,a])=>`<tr${inline?"":' class="tot"'}><td${A(ST.tot,"l")} colspan="${spanReal}">Total ${esc(loc)} ${/bulk/i.test(loc)?"Carrier":"Truck"}</td>${cells(a,"tot")}</tr>`).join("");
   }
   body += `<tr${inline?"":' class="grand"'}><td${A(ST.grand,"l")} colspan="${spanReal}">Grand Total</td>${cells(grand,"grand")}</tr>`;
@@ -4203,17 +4261,38 @@ async function refreshSheetNames(){
   return sheetNames;
 }
 function tabExists(name){ return !!name && (sheetNames === null || sheetNames.has(name)); }
+// Browser copy of a day sheet, so opening a day shows its data at once
+function dayCacheGet(n){
+  try{ const v = JSON.parse(localStorage.getItem("dayCache:" + n) || "null"); return v && v.grid ? v.grid : null; }catch(e){ return null; }
+}
+function dayCachePut(n, g){
+  try{
+    localStorage.setItem("dayCache:" + n, JSON.stringify({at: Date.now(), grid: g}));
+    const keys = Object.keys(localStorage).filter(k => k.indexOf("dayCache:") === 0)
+      .map(k => { let at = 0; try{ at = JSON.parse(localStorage.getItem(k)).at || 0; }catch(e){} return {k: k, at: at}; })
+      .sort((a, b) => b.at - a.at);
+    keys.slice(12).forEach(x => localStorage.removeItem(x.k));
+  }catch(e){}
+}
 async function applyDateView(){
   const iso = currentDate;
   const name = dateSheetName(iso);
   dayName = null; viewLocked = false; viewMode = "main"; baseGrid = null; copySource = null;
   await refreshSheetNames();
   if(name){
+    // a day sheet seen before is shown at once from the browser's copy; the sheet is then read again and only a change is redrawn
+    let shown = false;
     try{
       if(!tabExists(name)) throw new Error("no such tab");
+      const cached = dayCacheGet(name);
+      if(cached){ dayName = name; viewLocked = true; viewMode = "day"; renderGrid(cached); updateEditBtn(); shown = true; }
       const g = await loadNamedGrid(name);
-      if(g.length){ dayName = name; viewLocked = true; viewMode = "day"; renderGrid(g); updateEditBtn(); return; }
-    }catch(e){ /* no sheet for this date */ }
+      if(g.length){
+        dayCachePut(name, g);
+        if(!cached || JSON.stringify(g) !== JSON.stringify(cached)){ dayName = name; viewLocked = true; viewMode = "day"; renderGrid(g); updateEditBtn(); }
+        return;
+      }
+    }catch(e){ if(shown) return; /* no sheet for this date */ }
     const prev = await findPrevDayGrid(iso, 7);
     if(prev){
       copySource = prev.grid; viewMode = "copy";
@@ -4322,7 +4401,7 @@ function applyGhatBlock(grid){
     if(Object.keys(m).length && !(cur && cur.dirty)){
       const rows = {};
       ghatNames.forEach(n => { const v = m[key(n)]; if(v) rows[n] = {stock: v.stock, carry: v.carry}; });
-      ghatStore[currentDate] = {locked: true, rows};
+      ghatStore[currentDate] = {locked: ghatIsLocked(currentDate), rows};
       ghatSaveStore();
     }
   }
@@ -4385,9 +4464,27 @@ function refreshGhatUi(){
   document.getElementById("stockBtn").style.display = (activeLoc === "ghat" && needStock()) ? "" : "none";
 }
 const stockOv = document.getElementById("stockOv");
+// The day's own saved Stock Bag and Carrying Bag (from the day sheet) go into the browser copy
+async function ensureGhatLocal(iso){
+  if(!iso) return false;
+  if(ghatStore[iso] && ghatStore[iso].rows && Object.keys(ghatStore[iso].rows).length) return true;
+  const nm = dateSheetName(iso);
+  if(!tabExists(nm)) return false;
+  try{
+    const g = await loadNamedGrid(nm);
+    const m = ghatMapFromGrid(g);
+    if(!Object.keys(m).length) return false;
+    const rows = {};
+    ghatNames.forEach(n => { const v = m[key(n)]; if(v) rows[n] = {stock: v.stock, carry: v.carry}; });
+    ghatStore[iso] = {locked: !!ghatIsLocked(iso), rows: rows, dirty: false};
+    ghatSaveStore();
+    return true;
+  }catch(e){ return false; }
+}
 async function openStock(){
   const iso = currentDate;
   if(!ghatNames.length){ flash("Entry Sheets-এ ঘাটের তালিকা পাওয়া যায়নি"); return; }
+  await ensureGhatLocal(iso);
   let rows = ghatDayRows(iso);
   if(iso && !ghatStore[iso]){
     // a date with no entry starts with the previous saved day's Stock Bag; Carrying Bag stays blank
@@ -4438,9 +4535,13 @@ document.getElementById("stockCancel").addEventListener("click", closeStock);
 document.getElementById("stockSave").addEventListener("click", ()=>stockSave(false));
 document.getElementById("stockLock").addEventListener("click", ()=>stockSave(true));
 // Unlock: makes the saved Stock / Carrying Bag editable again; Save and Lock + Save Day writes the change to the sheet
-function stockUnlock(){
+async function stockUnlock(){
   const iso = currentDate;
-  if(!iso || !ghatStore[iso]) return;
+  if(!iso) return;
+  await ensureGhatLocal(iso);
+  // the day's stock entry is rebuilt from the sheet when it is missing, so unlock always works
+  if(!ghatStore[iso]) ghatStore[iso] = {locked: false, rows: ghatDayRows(iso), dirty: false};
+  delete SERVER_LOCKS[dateSheetName(iso)];
   ghatStore[iso].locked = false;
   ghatStore[iso].dirty = true;
   queueGhatBlock(iso);
