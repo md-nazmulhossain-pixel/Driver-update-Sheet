@@ -4846,7 +4846,13 @@ tr.hf-hide{display:none!important}
   }
   function cutView(t){
     var hr=headRow(t); if(!hr) return;
-    var nIdx=-1; [].forEach.call(hr.cells, function(th,c){ if(nIdx<0 && /new\s*or\s*old/i.test(txt(th))) nIdx=c; });
+    // the heading's own text (without the filter count), so the same 17 columns show for every user
+    var nIdx=-1;
+    [].forEach.call(hr.cells, function(th,c){
+      var own=(th.childNodes[0] && th.childNodes[0].textContent) || "";
+      if(nIdx<0 && /new\s*or\s*old/i.test(own.replace(/\s+/g," "))) nIdx=c;
+    });
+    if(nIdx<0) nIdx=16;   // the 17th column is New Or Old Vehicle
     var rows=[].slice.call(t.rows);
     rows.forEach(function(r){
       [].forEach.call(r.cells, function(cell,c){
@@ -4975,6 +4981,7 @@ tr.hf-hide{display:none!important}
     close(); delete state[th.cellIndex]; apply();
   }, true);
   setInterval(function(){ buttons(); apply(); }, 1000);
+  var tb=null; setInterval(function(){ var x=tblEl(); if(x && x.tBodies[0] && x.tBodies[0]!==tb){ tb=x.tBodies[0]; new MutationObserver(function(){ var y=tblEl(); if(y) cutView(y); }).observe(tb,{childList:true}); } }, 1500);
 })();
 </script>
 </body>
