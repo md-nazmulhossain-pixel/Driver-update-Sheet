@@ -1280,6 +1280,7 @@ html:not(.theme-grey) .vstNone{color:#374151}
   }
   var BAGS=["100","150","200","300","400","700","1200"];
   var PROG_ORDER=["on trip","wait for recv","wait for program","wait for factory","wait for load","wait for out"];
+  function pickCol(H,re){ for(var i=0;i<H.length;i++){ if(re.test(H[i])) return i; } return -1; }
   function findCols(H,R){
     var vals=function(i){ return R.map(function(r){ return String((r&&r[i])==null?"":r[i]).trim(); }); };
     var pick=function(test){ for(var i=0;i<H.length;i++){ if(test(H[i],i)) return i; } return -1; };
@@ -1314,6 +1315,42 @@ html:not(.theme-grey) .vstNone{color:#374151}
     h+='<td class="tot">'+grand+'</td></tr></tbody></table></div>';
     return h;
   }
+  var PROG_LIST=[["On Trip","on trip"],["Wait for Recv.Copy","wait for recv"],["Wait for Program","wait for program"],["Wait for Factory IN","wait for factory"],["Wait for Load","wait for load"],["Wait for out","wait for out"]];
+  var WS_LIST=[["Engine Workshop","engine workshop"],["Denting Workshop","denting workshop"],["Tyre Problem","tyre problem"],["Wait for Workshop","wait for workshop"]];
+  var DRV_LIST=[["Driver Short (Off)","driver short (off)"],["Driver Leave (Off)","driver leave (off)"],["Driver Absent (Off)","driver absent (off)"]];
+  // rows in the given order (also when a count is zero); other values follow
+  function buildOrd(ci, list, live, C, val){
+    var live2=live; var out=[];
+    list.forEach(function(p){
+      var row={label:p[0], counts:{}};
+      live2.forEach(function(r){
+        var k=val(r,ci).toLowerCase();
+        if(k && k.indexOf(p[1])>-1){ var b=val(r,C.bag)||"—"; row.counts[b]=(row.counts[b]||0)+1; }
+      });
+      out.push(row);
+    });
+    var extra={};
+    live2.forEach(function(r){
+      var k=val(r,ci); if(!k) return;
+      var lk=k.toLowerCase(); var known=list.some(function(p){ return lk.indexOf(p[1])>-1; });
+      if(known) return;
+      if(!extra[k]) extra[k]={label:k, counts:{}};
+      var b=val(r,C.bag)||"—"; extra[k].counts[b]=(extra[k].counts[b]||0)+1;
+    });
+    Object.keys(extra).sort().forEach(function(k){ out.push(extra[k]); });
+    return out;
+  }
+  // Driver Issue: the (Off) lines are not shown; "Driver Assigned" is shown as Driver Absent, and the counts are added together
+  function fixDrv(rows){
+    var map={}, out=[];
+    rows.forEach(function(r){
+      if(/\(off\)/i.test(r.label)) return;
+      var label = /^driver\s*assigned$/i.test(r.label.trim()) ? "Driver Absent" : r.label;
+      if(!map[label]){ map[label]={label:label, counts:{}}; out.push(map[label]); }
+      Object.keys(r.counts).forEach(function(b){ map[label].counts[b]=(map[label].counts[b]||0)+r.counts[b]; });
+    });
+    return out;
+  }
   function render(){
     var root=document.getElementById("tvrRoot"); if(!root) return;
     if(!vstData || !vstData.headers){ root.innerHTML='<div class="tvr-empty">Vehicle data is not available yet.</div>'; return; }
@@ -1347,27 +1384,21 @@ html:not(.theme-grey) .vstNone{color:#374151}
     var onTrip=live.filter(function(r){ return /on\s*trip/i.test(val(r,C.prog)); }).length;
     var wsN=C.ws<0?0:live.filter(function(r){ return val(r,C.ws)!==""; }).length;
     var drvN=C.drv<0?0:live.filter(function(r){ return val(r,C.drv)!==""; }).length;
+    var waitN=C.prog<0?0:live.filter(function(r){ return /wait\s*for\s*program/i.test(val(r,C.prog)); }).length;
+    var pbI=pickCol(H,/problem/i), offI=pickCol(H,/program\s*off|^off$/i);
+    var probN=pbI<0?0:live.filter(function(r){ return val(r,pbI)!==""; }).length;
+    var offN=offI<0?0:live.filter(function(r){ return val(r,offI)!==""; }).length;
     var kpi=function(lab,n,tone){ return '<div class="tvr-kpi" style="background:linear-gradient(135deg,'+tone+',' + tone + 'cc)"><div class="lb">'+lab+'</div><div class="nm">'+n+'</div><div class="pc">'+pct(n,kpiTotal)+'% of fleet</div></div>'; };
-    var progRows=C.prog<0?[]:build(C.prog, PROG_ORDER, true);
-    progRows.forEach(function(r){ r.total=0; Object.keys(r.counts).forEach(function(b){ r.total+=r.counts[b]; }); });
-    var wsRows=C.ws<0?[]:build(C.ws, null, true);
-    var drvRows=C.drv<0?[]:build(C.drv, null, true);
+    var progRows=C.prog<0?[]:buildOrd(C.prog, PROG_LIST, live, C, val);
+    var wsRows=C.ws<0?[]:buildOrd(C.ws, WS_LIST, live, C, val);
+    var drvRows=C.drv<0?[]:fixDrv(buildOrd(C.drv, [], live, C, val));
     var locRows=C.loc<0?[]:build(C.loc, ["factory","ghat","bulk"], true);
     var today=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
     var now=new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
     var miss=[]; if(C.bag<0) miss.push("bag"); if(C.prog<0) miss.push("program"); if(C.ws<0) miss.push("workshop"); if(C.drv<0) miss.push("driver");
     root.innerHTML='<div class="tvr">'
       + '<div class="tvr-head"><div><h3>Transport Operation Summary Report</h3><div class="sub">Today\'s Vehicle Report · '+today+' · updated '+now+'</div></div></div>'
-      + '<div class="tvr-kpis">'+kpi("TOTAL TRUCKS",kpiTotal,"#6366f1")+kpi("ON TRIP",onTrip,"#06b6d4")+kpi("WORKSHOP",wsN,"#f97316")+kpi("DRIVER ISSUE",drvN,"#3b82f6")+'</div>'
-      + '<div class="tvr-grid" style="grid-template-columns:minmax(220px,300px) 1fr">'
-      +   '<div class="tvr-card"><h4>Fleet on trip</h4>'
-      +     '<div class="tvr-donut" style="background:conic-gradient(#06b6d4 '+pct(onTrip,kpiTotal)+'%,#e2e8f0 0)"><div class="in"><b>'+pct(onTrip,kpiTotal)+'%</b><span>'+onTrip+' of '+kpiTotal+'</span></div></div>'
-      +     (wsN!==undefined?bar("Workshop",wsN,kpiTotal,"#f97316"):"")+bar("Driver issue",drvN,kpiTotal,"#3b82f6")
-      +   '</div>'
-      +   '<div class="tvr-card"><h4>Program status</h4>'
-      +     progRows.map(function(r){ return bar(r.label, r.total, kpiTotal, "#6366f1"); }).join("")
-      +   '</div>'
-      + '</div>'
+      + '<div class="tvr-kpis">'+kpi("TOTAL TRUCKS",kpiTotal,"#6366f1")+kpi("ON TRIP",onTrip,"#06b6d4")+kpi("WAIT FOR PROGRAM",waitN,"#f59e0b")+kpi("WORKSHOP",wsN,"#f97316")+kpi("DRIVER ISSUE",drvN,"#3b82f6")+kpi("PROBLEM",probN,"#ef4444")+kpi("PROGRAM OFF",offN,"#94a3b8")+'</div>'
       + (miss.length? '<div class="tvr-warn">Columns not found: '+miss.join(", ")+' — tell me their heading names and I will match them.</div>' : '')
       + '<div class="tvr-prog">'+matrixHtml("Program Report", progRows, bagKeys)+'</div>'
       + '<div class="tvr-cols">'
@@ -1396,6 +1427,11 @@ html:not(.theme-grey) .vstNone{color:#374151}
     var s=performance.now(), d=700;
     (function step(n){ var k=Math.min(1,(n-s)/d); el.textContent=Math.round(to*k); if(k<1) requestAnimationFrame(step); })(s);
   }
+  // any other menu item closes the report, so the menu works like on the other pages
+  document.addEventListener("click", function(e){
+    var it=e.target && e.target.closest ? e.target.closest("[data-act]") : null;
+    if(it && it.getAttribute("data-act")!=="tvr"){ var o=document.getElementById("tvrOv"); if(o) o.remove(); }
+  }, true);
   // the menu item opens the report directly (a capture listener, so no other menu code can stop it)
   document.addEventListener("click", function(e){
     var b=e.target && e.target.closest ? e.target.closest('[data-act="tvr"]') : null;
@@ -1410,14 +1446,13 @@ html:not(.theme-grey) .vstNone{color:#374151}
     var ov=document.getElementById("tvrOv");
     if(!ov){
       ov=document.createElement("div"); ov.id="tvrOv";
-      ov.setAttribute("style","position:fixed;inset:0;z-index:12000;background:linear-gradient(160deg,#eef2ff 0%,#f8fafc 45%,#ecfeff 100%);overflow:auto;padding:8px 16px 16px;box-sizing:border-box");
-      ov.innerHTML='<div style="position:absolute;top:10px;right:14px;z-index:2"><button type="button" id="tvrClose" style="border:0;border-radius:12px;padding:8px 14px;font:700 13px system-ui;background:linear-gradient(90deg,#1e88e5,#4f46e5);color:#fff;cursor:pointer;box-shadow:0 8px 18px rgba(79,70,229,.3)">Close</button></div><div id="tvrRoot"></div>';
+      ov.setAttribute("style","position:fixed;top:0;right:0;bottom:0;left:0;z-index:9000;background:linear-gradient(160deg,#eef2ff 0%,#f8fafc 45%,#ecfeff 100%);overflow:auto;padding:14px 18px 18px 96px;box-sizing:border-box");
+      ov.innerHTML='<div id="tvrRoot"></div>';
       document.body.appendChild(ov);
-      document.getElementById("tvrClose").addEventListener("click", function(){ ov.remove(); });
     }
     var rr=document.getElementById("tvrRoot"); if(rr) rr.innerHTML='<div class="tvr-empty">Loading…</div>';
-    if(vstData){ render(); }
-    loadVst().then(render).catch(function(){ var r=document.getElementById("tvrRoot"); if(r && !vstData) r.innerHTML='<div class="tvr-empty">Could not load the vehicle data. Please try again.</div>'; });
+    if(vstData){ try{ render(); }catch(err){ var rr=document.getElementById("tvrRoot"); if(rr) rr.innerHTML='<div class="tvr-empty">Report error: '+String(err.message||err)+'</div>'; } }
+    loadVst().then(function(){ try{ render(); }catch(err){ var rr=document.getElementById("tvrRoot"); if(rr) rr.innerHTML='<div class="tvr-empty">Report error: '+String(err.message||err)+'</div>'; } }).catch(function(){ var r=document.getElementById("tvrRoot"); if(r && !vstData) r.innerHTML='<div class="tvr-empty">Could not load the vehicle data. Please try again.</div>'; });
   };
 })();
 </script>
@@ -1430,7 +1465,7 @@ html:not(.theme-grey) .vstNone{color:#374151}
       <button class="sbi" data-act="vst"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span class="sbTx">Vehicle Status</span></button>
       <button class="sbi" data-act="tvr"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="sbTx">Today's Vehicle Report</span></button>
       <button class="sbi" data-act="trip" style="display:none"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></span><span class="sbTx">Trip Entry Sheet</span></button>
-      <button class="sbi" data-act="dash"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="sbTx">Dashboard</span></button>
+      <button class="sbi" data-act="dash"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="sbTx">Driver Update Sheet</span></button>
       <button class="sbi" data-act="hv"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="sbTx">Handover</span></button>
       <button class="sbi" data-act="iou"><span class="sbIc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg></span><span class="sbTx">IOU</span></button>
     </div>
@@ -1573,7 +1608,7 @@ html:not(.theme-grey) .vstNone{color:#374151}
 <div class="menu" id="menu" hidden>
   <button data-act="refresh">Refresh</button>
   <button data-act="logout">Log out</button>
-  <button data-act="dash">Dashboard</button>
+  <button data-act="dash">Driver Update Sheet</button>
   <button data-act="hv">Handover</button>
   <button data-act="iou">IOU</button>
   <button data-act="int">Interviewed Driver</button>
