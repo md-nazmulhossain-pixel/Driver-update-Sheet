@@ -1177,6 +1177,61 @@ html:not(.theme-grey) .vstNone{color:#374151}
 #tvrOv .tvr-empty{color:#475569}
 #tvrOv #tvrRoot{max-width:1280px;margin:0 auto}
 </style>
+
+<style id="tvrMx">
+#tvrOv,#tvrOv *{color:#000 !important}
+#tvrOv .tvr-kpi,#tvrOv .tvr-kpi *{color:#000 !important}
+.tvr-warn{background:#fff7ed;border:1px solid #fdba74;color:#000;padding:8px 12px;border-radius:10px;margin:8px 0;font-size:12px}
+.tvr-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+@media(max-width:900px){.tvr-cols{grid-template-columns:1fr}}
+.tvr-mx{margin-bottom:14px;background:#fff;border-radius:10px;padding:8px;box-shadow:0 6px 16px rgba(15,23,42,.08)}
+.tvr-mx-title{font-weight:800;font-size:13px;margin:2px 0 6px;color:#000}
+.tvr-mx-t{width:100%;border-collapse:collapse;font-size:12px;background:#fff}
+.tvr-mx-t th,.tvr-mx-t td{border:1px solid #000;padding:4px 6px;text-align:center;color:#000 !important;background:#fff}
+.tvr-mx-t th{background:#dbeafe;font-weight:800}
+.tvr-mx-t td.lab,.tvr-mx-t th.lab{background:#f4b183;font-weight:800;text-align:left}
+.tvr-mx-t td.tot{background:#fff2cc;font-weight:800}
+.tvr-mx-t tr.sum td{background:#7dd3fc;font-weight:900}
+.tvr-mx-t tr.sum td.lab{background:#38bdf8}
+</style>
+
+<style id="tvrTop">
+#tvrRoot{margin-top:0}
+#tvrOv .tvr-head{margin:0 0 8px}
+#tvrOv .tvr-head h3{font-size:20px}
+#tvrOv .tvr-kpis{margin-bottom:10px}
+#tvrOv .tvr-grid{margin-bottom:10px}
+#tvrOv .tvr-bar .top,#tvrOv .tvr-bar .top span{color:#000 !important;font-weight:700}
+#tvrOv .tvr-donut .in b,#tvrOv .tvr-donut .in span{color:#000 !important}
+#tvrOv .tvr-card h4{color:#000 !important}
+#tvrOv .tvr-cols{margin-top:6px}
+</style>
+
+<style id="tvrColour">
+.tvr-prog{margin-top:6px}
+#tvrOv .tvr-mx{background:linear-gradient(160deg,#ffffff 0%,#eef2ff 55%,#ecfeff 100%);border:1px solid #e0e7ff;border-radius:18px;padding:12px 12px 10px;box-shadow:0 14px 28px rgba(99,102,241,.14)}
+#tvrOv .tvr-mx-title{font-size:15px;font-weight:900;letter-spacing:.3px;margin:0 0 8px;background:linear-gradient(90deg,#4f46e5,#0891b2,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent !important}
+#tvrOv .tvr-mx-t{border-collapse:separate;border-spacing:0;border-radius:12px;overflow:hidden}
+#tvrOv .tvr-mx-t th,#tvrOv .tvr-mx-t td{border:0 !important;border-bottom:1px solid rgba(15,23,42,.08) !important;color:#000 !important;font-weight:700}
+#tvrOv .tvr-mx-t th{background:linear-gradient(135deg,#a5b4fc 0%,#67e8f9 100%) !important;font-weight:900;padding:8px 6px}
+#tvrOv .tvr-mx-t th.lab{background:linear-gradient(135deg,#fde68a 0%,#fda4af 100%) !important}
+#tvrOv .tvr-mx-t td{background:#ffffff !important;transition:background .2s}
+#tvrOv .tvr-mx-t tbody tr:nth-child(even) td{background:#f8fafc !important}
+#tvrOv .tvr-mx-t tbody tr:hover td{background:#e0f2fe !important}
+#tvrOv .tvr-mx-t td.lab{background:linear-gradient(90deg,#fef3c7 0%,#fed7aa 100%) !important;font-weight:900;text-align:left;padding-left:10px}
+#tvrOv .tvr-mx-t td.tot{background:linear-gradient(90deg,#ede9fe 0%,#fae8ff 100%) !important;font-weight:900}
+#tvrOv .tvr-mx-t tr.sum td{background:linear-gradient(90deg,#99f6e4 0%,#a5f3fc 100%) !important;font-weight:900}
+#tvrOv .tvr-mx-t tr.sum td.lab{background:linear-gradient(90deg,#5eead4 0%,#67e8f9 100%) !important}
+#tvrOv .tvr-cols{grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+</style>
+
+<style id="tvrBars">
+#tvrOv .tvr-kpi,#tvrOv .tvr-kpi *{color:#ffffff !important}
+#tvrOv .tvr-kpi .lb{font-weight:800;letter-spacing:.3px}
+#tvrOv .tvr-kpi .nm{font-size:34px;font-weight:900}
+#tvrOv .tvr-bar .track{height:12px !important;background:#e2e8f0 !important;border-radius:999px;overflow:hidden}
+#tvrOv .tvr-bar .fill{height:100%;border-radius:999px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+</style>
 </head>
 <body>
 <script>
@@ -1223,56 +1278,105 @@ html:not(.theme-grey) .vstNone{color:#374151}
     list.forEach(function(x){ if(x.trip)t.trip++; if(x.wait)t.wait++; if(x.ws)t.ws++; if(x.drv)t.drv++; if(x.off)t.off++; if(x.prob)t.prob++; });
     return t;
   }
+  var BAGS=["100","150","200","300","400","700","1200"];
+  var PROG_ORDER=["on trip","wait for recv","wait for program","wait for factory","wait for load","wait for out"];
+  function findCols(H,R){
+    var vals=function(i){ return R.map(function(r){ return String((r&&r[i])==null?"":r[i]).trim(); }); };
+    var pick=function(test){ for(var i=0;i<H.length;i++){ if(test(H[i],i)) return i; } return -1; };
+    var bag=pick(function(h,i){ return /bag/i.test(h); });
+    if(bag<0){ var best=-1,bs=0; H.forEach(function(h,i){ var v=vals(i), n=0, k=0; v.forEach(function(x){ if(x!==""){ n++; if(BAGS.indexOf(x)>-1) k++; } }); if(n && k/n>=0.5 && k>bs){ bs=k; best=i; } }); bag=best; }
+    var prog=pick(function(h,i){ return /program\s*status|^program$/i.test(h); });
+    if(prog<0) prog=pick(function(h,i){ return /on\s*trip/i.test(vals(i).join(" ")); });
+    var ws=pick(function(h,i){ return /workshop/i.test(h); });
+    if(ws<0) ws=pick(function(h,i){ return /workshop/i.test(vals(i).join(" ")); });
+    var drv=pick(function(h,i){ return /driver/i.test(h); });
+    if(drv<0) drv=pick(function(h,i){ return /driver/i.test(vals(i).join(" ")); });
+    var loc=pick(function(h){ return /vehicle\s*loc|location|position/i.test(h); });
+    var cap=pick(function(h){ return /capacity/i.test(h); });
+    var veh=pick(function(h){ return /vehicle\s*no/i.test(h); });
+    return {bag:bag,prog:prog,ws:ws,drv:drv,loc:loc,cap:cap,veh:veh};
+  }
+  function matrixHtml(title, rowsVals, bagKeys, cellCount, order){
+    // rowsVals: [{label, counts:{bag:n}}]
+    var colTot={}, grand=0;
+    bagKeys.forEach(function(b){ colTot[b]=0; });
+    rowsVals.forEach(function(r){ r.total=0; bagKeys.forEach(function(b){ var n=r.counts[b]||0; r.total+=n; colTot[b]+=n; }); grand+=r.total; });
+    var h='<div class="tvr-mx"><div class="tvr-mx-title">'+escH(title)+'</div><table class="tvr-mx-t"><thead><tr><th class="lab">'+escH(title.split(" ").slice(0,2).join(" "))+'</th>';
+    bagKeys.forEach(function(b){ h+='<th>'+escH(b)+'</th>'; });
+    h+='<th class="tot">Total</th></tr></thead><tbody>';
+    rowsVals.forEach(function(r){
+      h+='<tr><td class="lab">'+escH(r.label)+'</td>';
+      bagKeys.forEach(function(b){ var n=r.counts[b]||0; h+='<td>'+(n?n:'')+'</td>'; });
+      h+='<td class="tot">'+r.total+'</td></tr>';
+    });
+    h+='<tr class="sum"><td class="lab">Total</td>';
+    bagKeys.forEach(function(b){ h+='<td>'+colTot[b]+'</td>'; });
+    h+='<td class="tot">'+grand+'</td></tr></tbody></table></div>';
+    return h;
+  }
   function render(){
     var root=document.getElementById("tvrRoot"); if(!root) return;
     if(!vstData || !vstData.headers){ root.innerHTML='<div class="tvr-empty">Vehicle data is not available yet.</div>'; return; }
-    var m=model();
-    if(m.cV<0 || !m.rows.length){ root.innerHTML='<div class="tvr-empty">No vehicle rows found.</div>'; return; }
-    var T=tally(m.rows);
+    var H=vstData.headers.map(function(h){ return String(h||""); }), R=(vstData.rows||[]).filter(function(r){ return r && r.length; });
+    var C=findCols(H,R);
+    var val=function(r,i){ return i<0?"":String((r[i]==null?"":r[i])).trim(); };
+    var live=R.filter(function(r){ return val(r,C.veh)!==""; });
+    // bag sizes: the ones that appear, in numeric order
+    var bagSet={}; live.forEach(function(r){ var b=val(r,C.bag); if(b!=="") bagSet[b]=1; });
+    var bagKeys=Object.keys(bagSet).sort(function(x,y){ return (parseFloat(x)||0)-(parseFloat(y)||0); });
+    if(!bagKeys.length) bagKeys=BAGS.slice();
+    // rows of a matrix: one line for each distinct value of a column
+    var build=function(ci, order, skipEmpty){
+      var map={};
+      live.forEach(function(r){
+        var k=val(r,ci); if(skipEmpty && k==="") return;
+        if(!k) k="(blank)";
+        if(!map[k]) map[k]={label:k, counts:{}};
+        var b=val(r,C.bag)||"—";
+        map[k].counts[b]=(map[k].counts[b]||0)+1;
+      });
+      var labels=Object.keys(map);
+      labels.sort(function(x,y){
+        var rx=order?order.indexOf(x.toLowerCase()):-1, ry=order?order.indexOf(y.toLowerCase()):-1;
+        if(rx>-1||ry>-1){ if(rx<0) return 1; if(ry<0) return -1; return rx-ry; }
+        return x.localeCompare(y,"en",{numeric:true});
+      });
+      return labels.map(function(k){ return map[k]; });
+    };
+    var kpiTotal=live.length;
+    var onTrip=live.filter(function(r){ return /on\s*trip/i.test(val(r,C.prog)); }).length;
+    var wsN=C.ws<0?0:live.filter(function(r){ return val(r,C.ws)!==""; }).length;
+    var drvN=C.drv<0?0:live.filter(function(r){ return val(r,C.drv)!==""; }).length;
+    var kpi=function(lab,n,tone){ return '<div class="tvr-kpi" style="background:linear-gradient(135deg,'+tone+',' + tone + 'cc)"><div class="lb">'+lab+'</div><div class="nm">'+n+'</div><div class="pc">'+pct(n,kpiTotal)+'% of fleet</div></div>'; };
+    var progRows=C.prog<0?[]:build(C.prog, PROG_ORDER, true);
+    progRows.forEach(function(r){ r.total=0; Object.keys(r.counts).forEach(function(b){ r.total+=r.counts[b]; }); });
+    var wsRows=C.ws<0?[]:build(C.ws, null, true);
+    var drvRows=C.drv<0?[]:build(C.drv, null, true);
+    var locRows=C.loc<0?[]:build(C.loc, ["factory","ghat","bulk"], true);
     var today=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
     var now=new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
-    var kpi=function(label,val,color){ return '<div class="tvr-kpi" style="background:linear-gradient(135deg,'+color+','+color+'cc)"><div class="lb">'+label+'</div><div class="nm" data-n="'+val+'">0</div><div class="pc">'+pct(val,T.total)+'% of fleet</div></div>'; };
-    var kp='<div class="tvr-kpis">'
-      + kpi("TOTAL TRUCKS",T.total,COLORS.total)
-      + kpi("ON TRIP",T.trip,COLORS.trip)
-      + kpi("WAIT FOR PROGRAM",T.wait,COLORS.wait)
-      + kpi("WORKSHOP",T.ws,COLORS.ws)
-      + kpi("DRIVER ISSUE",T.drv,COLORS.drv)
-      + kpi("PROBLEM",T.prob,COLORS.prob)
-      + kpi("PROGRAM OFF",T.off,COLORS.off)
-      + '</div>';
-    var share=pct(T.trip,T.total);
-    var donut='<div class="tvr-card"><h4>Fleet on trip</h4>'
-      + '<div class="tvr-donut" style="background:conic-gradient('+COLORS.trip+' '+share+'%,#e2e8f0 0)"><div class="in"><b>'+share+'%</b><span>'+T.trip+' of '+T.total+'</span></div></div>'
-      + bar("Workshop",T.ws,T.total,COLORS.ws) + bar("Driver issue",T.drv,T.total,COLORS.drv) + bar("Problem",T.prob,T.total,COLORS.prob) + bar("Program off",T.off,T.total,COLORS.off)
-      + '</div>';
-    // program status distribution
-    var byProg={}; m.rows.forEach(function(x){ var k=x.prog||"(blank)"; byProg[k]=(byProg[k]||0)+1; });
-    var progs=Object.keys(byProg).sort(function(a,b){ return byProg[b]-byProg[a]; });
-    var prog='<div class="tvr-card"><h4>Program status</h4>'+ progs.map(function(k){ return bar(k,byProg[k],T.total,"#6366f1"); }).join("") +'</div>';
-    // by location
-    var locs=[]; m.rows.forEach(function(x){ if(locs.indexOf(x.loc)<0) locs.push(x.loc); });
-    locs.sort(function(a,b){ var r=function(s){ return /factory/i.test(s)?1:/ghat/i.test(s)?2:/bulk/i.test(s)?3:4; }; return r(a)-r(b)||a.localeCompare(b); });
-    var locTbl=grid("Location", locs, function(k){ return m.rows.filter(function(x){ return x.loc===k; }); });
-    // by capacity
-    var caps=[]; m.rows.forEach(function(x){ if(caps.indexOf(x.cap)<0) caps.push(x.cap); });
-    caps.sort(function(a,b){ return (parseFloat(a)||0)-(parseFloat(b)||0)||a.localeCompare(b); });
-    var capTbl=grid("Capacity", caps, function(k){ return m.rows.filter(function(x){ return x.cap===k; }); });
-    var bags=[]; m.rows.forEach(function(x){ if(bags.indexOf(x.bag)<0) bags.push(x.bag); });
-    bags.sort(function(a,b){ return (parseFloat(a)||0)-(parseFloat(b)||0)||a.localeCompare(b); });
-    var bagTbl=grid("Bag", bags, function(k){ return m.rows.filter(function(x){ return x.bag===k; }); });
+    var miss=[]; if(C.bag<0) miss.push("bag"); if(C.prog<0) miss.push("program"); if(C.ws<0) miss.push("workshop"); if(C.drv<0) miss.push("driver");
     root.innerHTML='<div class="tvr">'
-      + '<div class="tvr-head"><div><h3>Today\'s Vehicle Report</h3><div class="sub">'+today+' · updated '+now+'</div></div></div>'
-      + kp
-      + '<div class="tvr-grid">'+donut+prog+'</div>'
-      + '<div class="tvr-grid" style="grid-template-columns:1fr 1fr">'
-      +   '<div class="tvr-card"><h4>By location</h4>'+locTbl+'</div>'
-      +   '<div class="tvr-card"><h4>By capacity</h4>'+capTbl+'</div>'
+      + '<div class="tvr-head"><div><h3>Transport Operation Summary Report</h3><div class="sub">Today\'s Vehicle Report · '+today+' · updated '+now+'</div></div></div>'
+      + '<div class="tvr-kpis">'+kpi("TOTAL TRUCKS",kpiTotal,"#6366f1")+kpi("ON TRIP",onTrip,"#06b6d4")+kpi("WORKSHOP",wsN,"#f97316")+kpi("DRIVER ISSUE",drvN,"#3b82f6")+'</div>'
+      + '<div class="tvr-grid" style="grid-template-columns:minmax(220px,300px) 1fr">'
+      +   '<div class="tvr-card"><h4>Fleet on trip</h4>'
+      +     '<div class="tvr-donut" style="background:conic-gradient(#06b6d4 '+pct(onTrip,kpiTotal)+'%,#e2e8f0 0)"><div class="in"><b>'+pct(onTrip,kpiTotal)+'%</b><span>'+onTrip+' of '+kpiTotal+'</span></div></div>'
+      +     (wsN!==undefined?bar("Workshop",wsN,kpiTotal,"#f97316"):"")+bar("Driver issue",drvN,kpiTotal,"#3b82f6")
+      +   '</div>'
+      +   '<div class="tvr-card"><h4>Program status</h4>'
+      +     progRows.map(function(r){ return bar(r.label, r.total, kpiTotal, "#6366f1"); }).join("")
+      +   '</div>'
       + '</div>'
-      + '<div class="tvr-card" style="margin-top:14px"><h4>By bag</h4>'+bagTbl+'</div>'
-      + '<div class="tvr-foot">Source: Vehicle Status</div>'
+      + (miss.length? '<div class="tvr-warn">Columns not found: '+miss.join(", ")+' — tell me their heading names and I will match them.</div>' : '')
+      + '<div class="tvr-prog">'+matrixHtml("Program Report", progRows, bagKeys)+'</div>'
+      + '<div class="tvr-cols">'
+      +   '<div>'+(wsRows.length?matrixHtml("Workshop Report", wsRows, bagKeys):'')+'</div>'
+      +   '<div>'+(drvRows.length?matrixHtml("Driver Issue", drvRows, bagKeys):'')+'</div>'
+      + '</div>'
+      + (locRows.length? '<div class="tvr-cols">'+'<div>'+matrixHtml("Location Report", locRows, bagKeys)+'</div></div>' : '')
+      + '<div class="tvr-foot">Source: Vehicle Status · columns: bag='+escH(C.bag<0?"—":H[C.bag])+', program='+escH(C.prog<0?"—":H[C.prog])+'</div>'
       + '</div>';
-    root.querySelectorAll(".tvr-kpi .nm").forEach(function(el){ count(el, +el.getAttribute("data-n")); });
     requestAnimationFrame(function(){ root.querySelectorAll(".tvr-bar .fill").forEach(function(f){ f.style.width=f.getAttribute("data-w")+"%"; }); });
   }
   function bar(label,val,total,color){
@@ -1306,8 +1410,8 @@ html:not(.theme-grey) .vstNone{color:#374151}
     var ov=document.getElementById("tvrOv");
     if(!ov){
       ov=document.createElement("div"); ov.id="tvrOv";
-      ov.setAttribute("style","position:fixed;inset:0;z-index:12000;background:linear-gradient(160deg,#eef2ff 0%,#f8fafc 45%,#ecfeff 100%);overflow:auto;padding:18px 22px;box-sizing:border-box");
-      ov.innerHTML='<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button type="button" id="tvrClose" style="border:0;border-radius:12px;padding:8px 14px;font:700 13px system-ui;background:linear-gradient(90deg,#1e88e5,#4f46e5);color:#fff;cursor:pointer;box-shadow:0 8px 18px rgba(79,70,229,.3)">Close</button></div><div id="tvrRoot"></div>';
+      ov.setAttribute("style","position:fixed;inset:0;z-index:12000;background:linear-gradient(160deg,#eef2ff 0%,#f8fafc 45%,#ecfeff 100%);overflow:auto;padding:8px 16px 16px;box-sizing:border-box");
+      ov.innerHTML='<div style="position:absolute;top:10px;right:14px;z-index:2"><button type="button" id="tvrClose" style="border:0;border-radius:12px;padding:8px 14px;font:700 13px system-ui;background:linear-gradient(90deg,#1e88e5,#4f46e5);color:#fff;cursor:pointer;box-shadow:0 8px 18px rgba(79,70,229,.3)">Close</button></div><div id="tvrRoot"></div>';
       document.body.appendChild(ov);
       document.getElementById("tvrClose").addEventListener("click", function(){ ov.remove(); });
     }
