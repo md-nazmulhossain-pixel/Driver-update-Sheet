@@ -685,7 +685,7 @@ td.ghatcell{background:#ecfdf5;text-align:center;font-weight:700;cursor:text}
 td.ghatcell:focus{outline:2px solid var(--primary);background:#fff}
 td.ghatname{font-weight:700;text-align:left}
 #stockOv{background:rgba(15,23,42,.35);backdrop-filter:none;-webkit-backdrop-filter:none}
-#stockOv .md{width:min(340px,100%);max-height:92vh;overflow:auto;padding:12px 14px;border-radius:14px;transition:none;transform:none}
+#stockOv .md{width:min(900px,96vw);max-height:calc(100vh - 16px);overflow:auto;padding:14px 18px;border-radius:24px;transition:none;transform:none}
 #stockOv .mdh{margin-bottom:8px}
 #stockOv .mdh h2{font-size:14px}
 #stockOv .mdf{margin-top:8px;gap:6px}
@@ -1120,12 +1120,18 @@ input.dinp, #dateInput, #anDate, #perfDate, #rvDate{position:absolute!important;
 /* stock box: sits above the status capsules and matches their glass look */
 body:has(#stockOv.show) #groupBoard{display:none!important}
 #stockOv .md{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(238,242,255,.94))!important;border:1px solid rgba(255,255,255,.9);border-radius:20px!important;box-shadow:0 30px 60px rgba(30,27,75,.32),inset 0 1px 0 #fff;color:#1e1b4b}
-#stockOv .mdh h2{color:#312e81;font-weight:800;letter-spacing:.2px}
+#stockOv .mdh h2{color:#312e81;font-weight:800;letter-spacing:.2px;font-size:16px}
 #stockOv .stk{border-collapse:separate;border-spacing:0 4px;width:100%}
 #stockOv .stk th{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:12px;padding:8px;border:0}
 #stockOv .stk th:first-child{border-radius:10px 0 0 10px}
 #stockOv .stk th:last-child{border-radius:0 10px 10px 0}
-#stockOv .stk td{padding:4px 6px;border:0}
+#stockOv .stk td{padding:1px 6px;border:0}
+#stockOv .stk input{height:24px;width:150px;font-size:12px;padding:1px 6px}
+#stockOv .stk th{padding:4px 8px;font-size:11px}
+#stockOv .md{border-radius:24px !important}
+#stockOv .mdf{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:10px}
+#stockOv .mdf button{min-width:110px;height:34px}
+#stockOv .stk-note:empty{display:none}
 #stockOv .stk td.ghatname{font-weight:800;color:#1e1b4b}
 #stockOv .stk input{border:1px solid #c7d2fe;border-radius:10px;padding:6px 8px;background:#fff;color:#111827;box-shadow:inset 0 2px 4px rgba(79,70,229,.08)}
 #stockOv .stk input:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.25)}
@@ -1249,6 +1255,16 @@ html .sbar:not(.open),html.theme-grey .sbar:not(.open){background:transparent!im
 #anBody table{table-layout:fixed;width:100%}
 #anBody th,#anBody td{width:auto !important;min-width:0;word-wrap:break-word}
 </style>
+<style id="ntShow">
+#ntView{background:#f8fafc}
+#ntBody{background:#fff;min-height:200px}
+#ntBody table{border-collapse:collapse;width:100%;font-size:12px;color:#000;background:#fff}
+#ntBody th,#ntBody td{border:1px solid #94a3b8;padding:3px 6px;text-align:center;color:#000;vertical-align:middle}
+#ntBody td{background:#fff}
+#ntBody table{display:table !important;visibility:visible !important;opacity:1 !important;font-family:Arial,"Noto Sans Bengali",sans-serif}
+#ntBody tr{display:table-row !important}
+#ntBody td,#ntBody th{display:table-cell !important;visibility:visible !important}
+</style>
 </head>
 <body class="loggedin">
 <aside class="sbar" id="sbar" aria-label="Menu">
@@ -1332,7 +1348,7 @@ html .sbar:not(.open),html.theme-grey .sbar:not(.open){background:transparent!im
 <div class="bg-blobs" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="blob b4"></span></div>
 <header>
   <h1>Vehicle Trip Entry Sheet</h1>
-  <p id="subtitle">Loading from Google Sheet...</p>
+  <p id="subtitle">Loading...</p>
 </header>
 
 <div class="card">
@@ -1380,7 +1396,7 @@ html .sbar:not(.open),html.theme-grey .sbar:not(.open){background:transparent!im
 </div>
 <div class="ov" id="stockOv"><div class="md" role="dialog" aria-modal="true" aria-labelledby="stockTitle">
   <div class="mdh"><h2 id="stockTitle">Stock Bag · Carrying Bag</h2><button type="button" class="mdx" id="stockClose" aria-label="Close">×</button></div>
-  <table class="stk"><thead><tr><th>Ghat Name</th><th>Stock Bag</th><th>Carrying Bag</th></tr></thead><tbody id="stockBody"></tbody></table>
+  <table class="stk"><thead><tr><th>Ghat Name</th><th>Stock Bag</th><th>Carrying Bag</th><th>Ghat Name</th><th>Stock Bag</th><th>Carrying Bag</th></tr></thead><tbody id="stockBody"></tbody></table>
   <div class="stk-note" id="stockNote"></div>
   <div class="mdf"><button type="button" class="btn-s" id="stockUnlock" style="display:none;margin-right:auto">Unlock</button><button type="button" class="btn-s" id="stockCancel">Cancel</button><button type="button" class="btn-s" id="stockSave">Save</button><button type="button" class="btn-p" id="stockLock">Save and Lock</button></div>
 </div></div>
@@ -1748,9 +1764,21 @@ function ntFilled(tr){ const td = tr.querySelector('td[data-kind="nontrip"]'); r
 function refreshRow(tr){ tr.classList.toggle("done", tripFilled(tr) || ntFilled(tr)); }
 
 // Returns a warning if the value cannot be saved in this cell, otherwise ""
+function isFactoryUser(){ return !!SESSION && SESSION.trip === "factory"; }
+function hasFactoryRule(){ return !!SESSION && (SESSION.trip === "factory" || SESSION.trip === "admin"); }
 function conflictMessage(td, tr, val){
   const kind = td.dataset.kind;
   const h = norm(td.dataset.h);
+  if(hasFactoryRule()){
+    // Factory and Admin: Trip and Non Trip may both be filled in a row; 2nd and 3rd Trip still need 1st Trip first
+    if((kind === "t12" || kind === "t3") && val !== "" && h !== "1st trip" && !firstTripFilled(tr)){
+      return "2nd and 3rd Trip need 1st Trip to be filled first";
+    }
+    if((kind === "t12" || kind === "t3") && val === "" && h === "1st trip" && otherTripFilled(tr)){
+      return "1st Trip cannot be cleared while 2nd or 3rd Trip has data";
+    }
+    return "";
+  }
   if(kind === "t12" || kind === "t3"){
     if(val !== "" && ntFilled(tr)){
       return "Non Trip is filled, so data cannot be entered in Trip";
@@ -3292,7 +3320,20 @@ setInterval(ensureReportButtons, 1000);
 /* ---------- Completion: a vehicle is done when it has a trip or a non-trip entry ---------- */
 const DONE_KINDS = ["t12", "t3", "nontrip"];
 function isAdminUser(){ return !!SESSION && SESSION.trip === "admin"; }
+function rowBothFilled(idx){
+  const cells = allRows[idx] || [];
+  const sv = (savedAll()[currentDate] || {})[rowKeys[idx]] || {};
+  const get = (name) => {
+    const j = headers.findIndex(h => norm(h) === name);
+    if(j < 0) return "";
+    const v = sv[headers[j]] !== undefined ? sv[headers[j]] : cells[j];
+    return String(v == null ? "" : v).trim();
+  };
+  const trip = ["1st trip","2nd trip","3rd trip"].some(n => get(n) !== "");
+  return trip && get("non trip") !== "";
+}
 function rowDone(idx){
+  if(hasFactoryRule() && rowBothFilled(idx)) return false;
   const cells = allRows[idx] || [];
   const sv = (savedAll()[currentDate] || {})[rowKeys[idx]] || {};
   return headers.some((h, j) => {
@@ -4627,10 +4668,14 @@ async function openStock(){
   }
   const locked = ghatIsLocked(iso);
   const ro = (!iso || locked) ? " readonly" : "";
-  document.getElementById("stockBody").innerHTML = rows.map(r =>
-    `<tr data-name="${esc(r.name)}"><td class="ghatname">${esc(r.name)}</td>`+
-    `<td><input type="text" inputmode="decimal" data-f="stock" value="${esc(r.stock)}"${ro}></td>`+
-    `<td><input type="text" inputmode="decimal" data-f="carry" value="${esc(r.carry)}"${ro}></td></tr>`).join("");
+  // two halves side by side: the first half on the left, the rest on the right (the sheet keeps one row per ghat)
+  const half = Math.ceil(rows.length / 2);
+  const cell = (r, side) => !r ? '<td></td><td></td><td></td>' :
+    `<td class="ghatname" data-side="${side}">${esc(r.name)}</td>`+
+    `<td><input type="text" inputmode="decimal" data-f="stock" data-side="${side}" data-name="${esc(r.name)}" value="${esc(r.stock)}"${ro}></td>`+
+    `<td><input type="text" inputmode="decimal" data-f="carry" data-side="${side}" data-name="${esc(r.name)}" value="${esc(r.carry)}"${ro}></td>`;
+  document.getElementById("stockBody").innerHTML = Array.from({length: half}, (_, i) =>
+    `<tr>${cell(rows[i], "L")}${cell(rows[i+half], "R")}</tr>`).join("");
   document.getElementById("stockNote").textContent =
     !iso ? "তারিখ বেছে নিন, তারপর Stock বসান" : (locked ? "এই তারিখের Stock লক করা আছে" : "");
   document.getElementById("stockSave").disabled = !iso || locked;
@@ -4643,11 +4688,10 @@ async function openStock(){
 function closeStock(){ stockOv.classList.remove("show"); }
 function stockCollect(){
   const rows = {};
-  document.querySelectorAll("#stockBody tr").forEach(tr=>{
-    rows[tr.dataset.name] = {
-      stock: tr.querySelector('[data-f="stock"]').value.trim(),
-      carry: tr.querySelector('[data-f="carry"]').value.trim()
-    };
+  document.querySelectorAll("#stockBody input[data-name]").forEach(inp=>{
+    const nm = inp.dataset.name;
+    rows[nm] = rows[nm] || {stock:"", carry:""};
+    rows[nm][inp.dataset.f] = inp.value.trim();
   });
   return rows;
 }
@@ -4657,6 +4701,8 @@ function stockSave(lock){
   ghatStore[iso] = {locked: !!lock, rows: stockCollect(), dirty: true};
       queueGhatBlock(iso);
       queueLock(iso, !!lock);
+  if(lock){ SERVER_LOCKS[dateSheetName(iso)] = true; }
+  scheduleFlush(0);
   ghatSaveStore();
   closeStock();
   refreshGhatUi();
@@ -4797,6 +4843,14 @@ th .hf-cnt-h{display:block;font-size:10px;font-weight:700;color:#fde68a;margin-t
 .hf-panel button{border:0;border-radius:9px;padding:5px 11px;font-weight:700;cursor:pointer;background:#eef2ff;color:#312e81;font-family:inherit}
 #mainXls{margin-left:8px}
 tr.hf-hide{display:none!important}
+#mainXls,#mainMaster,#mainReports,.xls-btn{min-width:0;height:38px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;font-weight:800;font-size:13px;white-space:nowrap}
+#mainXls,.xls-btn{background:linear-gradient(90deg,#fbbf24 0%,#f97316 100%) !important;color:#111 !important;box-shadow:0 6px 14px rgba(249,115,22,.35) !important}
+td.col-sel{background:#e0e7ff !important}
+tr.both-row td{background:#fecaca !important}
+td.sel-cell{background:#dbeafe !important;outline:2px solid #3b82f6;outline-offset:-2px}
+.ed-btn{min-width:104px !important;height:38px !important;padding:0 14px !important;border:0 !important;border-radius:999px !important;color:#fff !important;font-weight:800 !important;background:linear-gradient(90deg,#ec4899 0%,#8b5cf6 100%) !important;box-shadow:0 6px 14px rgba(139,92,246,.35) !important;cursor:pointer}
+@keyframes edZoom{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+.ed-btn.edit-nudge{animation:edZoom .6s ease-in-out 2}
 #mainMaster{margin-left:8px;background:#dc2626 !important;color:#fff !important;box-shadow:0 6px 14px rgba(220,38,38,.35)}
 </style>
 <script>
@@ -4987,8 +5041,99 @@ tr.hf-hide{display:none!important}
     e.preventDefault(); e.stopPropagation();
     close(); delete state[th.cellIndex]; apply();
   }, true);
-  setInterval(function(){ buttons(); apply(); }, 1000);
-  var tb=null; setInterval(function(){ var x=tblEl(); if(x && x.tBodies[0] && x.tBodies[0]!==tb){ tb=x.tBodies[0]; new MutationObserver(function(){ var y=tblEl(); if(y) cutView(y); }).observe(tb,{childList:true}); } }, 1500);
+  setInterval(function(){
+    buttons(); apply();
+    var fac = hasFactoryRule();
+    var admin = typeof isAdminUser==="function" && isAdminUser();
+    document.querySelectorAll('[data-act="master"]').forEach(function(e){ e.style.display = fac ? "" : "none"; });
+    var mm=document.getElementById("mainMaster"); if(mm) mm.style.display = fac ? "" : "none";
+    // Edit and Lock style buttons share one size
+    document.querySelectorAll("button").forEach(function(b){ if(/^(Edit|Lock|Unlock|Save and Lock)$/.test(b.textContent.trim())){ b.classList.add("ed-btn"); if(b.textContent.trim()==="Edit") b.classList.add("edit-btn"); } });
+    document.querySelectorAll("button").forEach(function(b){ if(b.textContent.trim()==="Export Excel") b.classList.add("xls-btn"); });
+    var tb=tblEl();
+    if(tb && tb.tBodies[0]){
+      var hr=headRow(tb);
+      var heads=hr ? [].map.call(hr.cells, function(th){ return ((th.childNodes[0] && th.childNodes[0].textContent) || "").replace(/\s+/g," ").trim().toLowerCase(); }) : [];
+      var tI=heads.indexOf("1st trip"), tII=heads.indexOf("2nd trip"), tIII=heads.indexOf("3rd trip"), nI=heads.indexOf("non trip");
+      [].forEach.call(tb.tBodies[0].rows, function(r){
+        var both=false;
+        if(fac && nI>-1){
+          var cv=function(i){ if(i<0||!r.cells[i]) return ""; var inp=r.cells[i].querySelector("input,select"); return (inp?inp.value:(r.cells[i].textContent||"")).trim(); };
+          both = (cv(tI)!==""||cv(tII)!==""||cv(tIII)!=="") && cv(nI)!=="";
+        }
+        r.classList.toggle("both-row", both);
+      });
+    }
+  }, 1000);
+
+  // Stock popup: Up / Down arrow and Enter move to the same column in the row above or below
+  document.addEventListener("keydown", function(e){
+    var inp=e.target;
+    if(!inp || !inp.closest || !inp.closest("#stockBody") || inp.tagName!=="INPUT") return;
+    var k=e.key;
+    if(k!=="ArrowUp" && k!=="ArrowDown" && k!=="Enter") return;
+    var f=inp.getAttribute("data-f"), side=inp.getAttribute("data-side");
+    var tr=inp.closest("tr");
+    var next=(k==="ArrowUp") ? tr.previousElementSibling : tr.nextElementSibling;
+    e.preventDefault();
+    if(!next){ return; }
+    var target=next.querySelector('[data-f="'+f+'"][data-side="'+side+'"]');
+    if(target){ target.focus(); target.select(); }
+  }, true);
+  // Select cells: click one cell, then Shift+click another; the block between them is selected.
+  // Delete / Backspace clears every selected cell that can be filled in, and each change is saved as usual.
+  var anchor=null;
+  function cellPos(td){ var tr=td.parentNode; var tb=tr.parentNode; return {r:[].indexOf.call(tb.rows, tr), c:td.cellIndex}; }
+  function clearSel(){ document.querySelectorAll("td.sel-cell").forEach(function(c){ c.classList.remove("sel-cell"); }); }
+  document.addEventListener("mousedown", function(e){
+    var td=e.target.closest && e.target.closest("td");
+    if(!td) return;
+    var t2=td.closest("table");
+    if(!t2 || t2.closest(".rv-ov,#tmView") || !/vehicle\s*no/i.test(t2.textContent||"")) return;
+    document.querySelectorAll(".ed-btn").forEach(function(b){
+      var isEdit = b.textContent.trim()==="Edit";
+      b.classList.remove("edit-nudge");
+      if(isEdit){ void b.offsetWidth; b.classList.add("edit-nudge"); }
+    });
+    if(e.ctrlKey || e.metaKey){
+      // Ctrl/Cmd + click adds this cell to the selection, or takes it out again
+      e.preventDefault();
+      td.classList.toggle("sel-cell");
+      anchor=cellPos(td);
+      return;
+    }
+    if(e.shiftKey && anchor){
+      e.preventDefault();
+      var p=cellPos(td), a0=anchor, r1=Math.min(a0.r,p.r), r2=Math.max(a0.r,p.r), c1=Math.min(a0.c,p.c), c2=Math.max(a0.c,p.c);
+      clearSel();
+      [].forEach.call(t2.tBodies[0].rows, function(tr, ri){
+        if(ri<r1||ri>r2||tr.style.display==="none") return;
+        for(var c=c1;c<=c2;c++){ if(tr.cells[c]) tr.cells[c].classList.add("sel-cell"); }
+      });
+    } else {
+      clearSel();
+      anchor=cellPos(td);
+    }
+  }, true);
+  document.addEventListener("keydown", function(e){
+    if(e.key!=="Delete" && e.key!=="Backspace") return;
+    var sel=[].slice.call(document.querySelectorAll("td.sel-cell"));
+    if(!sel.length) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    // the same save path as typing a blank value: one cell after another, each re-found after the page redraws
+    var items=sel.map(function(td){ return {idx:td.parentElement.dataset.idx, c:td.cellIndex}; });
+    clearSel();
+    (function next(i){
+      if(i>=items.length) return;
+      var it=items[i];
+      var tr=document.querySelector('tr[data-idx="'+it.idx+'"]');
+      var td=tr ? tr.cells[it.c] : null;
+      if(td && td.classList.contains("entry") && td.dataset.v){
+        try{ editing=td; commitEditing(""); }catch(err){ console.error("Delete:", err); }
+      }
+      setTimeout(function(){ next(i+1); }, 80);
+    })(0);
+  }, true);
 })();
 </script>
 
@@ -5095,7 +5240,8 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
     var v=document.getElementById("tmView"); if(!v) return;
     var now=new Date();
     curMonth=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
-    document.getElementById("tmMonth").value=curMonth;
+    document.getElementById("tmMon").value=curMonth.split("-")[1];
+    document.getElementById("tmYear").value=curMonth.split("-")[0];
     document.getElementById("tmPos").value=curPos;
     document.body.classList.add("tm-open");
     v.hidden=false;
@@ -5111,16 +5257,20 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
   function build(){
     if(document.getElementById("tmView")) return;
     var opts=POS.map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join("");
+    var MONTHS_OPT=TM_MON.map(function(n,i){ return '<option value="'+String(i+1).padStart(2,"0")+'">'+new Date(2026,i,1).toLocaleDateString("en-GB",{month:"long"})+'</option>'; }).join("");
+    var YEARS_OPT=[2024,2025,2026,2027,2028,2029,2030].map(function(y){ return '<option value="'+y+'">'+y+'</option>'; }).join("");
     document.body.insertAdjacentHTML("beforeend",
       '<div id="tmView" class="rv-ov" hidden><div class="rv-bar" style="position:sticky;top:0;display:flex;gap:10px;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid #e5e7eb;z-index:3">'
       +'<button type="button" class="rv-btn" id="tmBack">← Back</button>'
-      +'<input type="month" id="tmMonth" class="rv-sel" aria-label="Month">'
+      +'<select id="tmMon" class="rv-sel" aria-label="Month">'+MONTHS_OPT+'</select><select id="tmYear" class="rv-sel" aria-label="Year">'+YEARS_OPT+'</select>'
       +'<select id="tmPos" class="rv-sel" aria-label="Position">'+opts+'</select>'
       +'<button type="button" class="rv-btn" id="tmXls">Export Excel</button>'
       +'<button type="button" class="rv-btn" id="tmPrint">Print</button>'
       +'</div><div id="tmBody" style="padding:12px 16px;overflow:auto"></div></div>');
     document.getElementById("tmBack").addEventListener("click", function(){ document.getElementById("tmView").hidden=true; document.body.classList.remove("tm-open"); });
-    document.getElementById("tmMonth").addEventListener("change", function(){ if(this.value){ curMonth=this.value; load(); } });
+    var pickMonth=function(){ curMonth=document.getElementById("tmYear").value+"-"+document.getElementById("tmMon").value; load(); };
+    document.getElementById("tmMon").addEventListener("change", pickMonth);
+    document.getElementById("tmYear").addEventListener("change", pickMonth);
     document.getElementById("tmPos").addEventListener("change", function(){ curPos=this.value; load(); });
     document.getElementById("tmXls").addEventListener("click", exportXls);
     document.getElementById("tmPrint").addEventListener("click", function(){ if(window._tmHtml) var mm0=curMonth.split("-").map(Number); var mTxt=new Date(mm0[0],mm0[1]-1,1).toLocaleDateString("en-GB",{month:"long"})+"-"+mm0[0]; var pName=(({all:"All positions",factory:"Factory",ghat:"Ghat",bulk:"Bulk"})[curPos])||"All positions"; var pHtml=window._tmHtml.replace(/<div class="tm-h">[\s\S]*?<div class="m">[^<]*<\/div><\/div>/, '<div class="tm-h"><div class="m">'+pName+' · '+mTxt+'</div></div>'); printHtml("Total Months Trip Report", TM_PRINT_CSS + pHtml); });
@@ -5134,6 +5284,158 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
     var v=document.getElementById("tmView");
     if(v && !v.hidden){ v.hidden=true; document.body.classList.remove("tm-open"); }
   }, true);
+})();
+</script>
+
+<script>
+(function(){
+  // Non Trip Report: the Day Trip Summary date; three sections side by side, as in the Excel demo
+  var NT_CODES=[["DS","Driver Short"],["DP","Driver Problem"],["DL","Driver Leave"],["DA","Driver Absent"],["LO","Lack of Order"],["WFL","Wait for Load"],["WS","Workshop"]];
+  var NT_SECTIONS=[
+    {key:"factory", name:"Factory", color:"#4f46e5", light:"#eef2ff", cats:["DS","DP","DL","DA"]},
+    {key:"ghat",    name:"Ghat",    color:"#0891b2", light:"#ecfeff", cats:["DS","DP","DL","DA","LO","WFL","WS"]},
+    {key:"bulk",    name:"Bulk",    color:"#f97316", light:"#fff7ed", cats:["DS","DP","DL","DA","WS"]}
+  ];
+  var NT_TH="border:1px solid #94a3b8;padding:4px 6px;text-align:center;font-weight:800;color:#000;vertical-align:middle;";
+  var NT_TD="border:1px solid #94a3b8;padding:3px 6px;text-align:center;color:#000;background:#fff;vertical-align:middle;";
+  var NT_TXT=NT_TD+"mso-number-format:\\@;";
+  var NT_TDL="border:1px solid #94a3b8;padding:3px 6px;text-align:left;font-weight:700;color:#000;background:#fff;vertical-align:middle;";
+  function labelOf(code){ var f=NT_CODES.filter(function(x){ return x[0]===code; })[0]; return f ? f[1] : code; }
+  function posOf(loc){ var s=String(loc||""); if(/factory/i.test(s)) return "factory"; if(/ghat/i.test(s)) return "ghat"; if(/bulk/i.test(s)) return "bulk"; return ""; }
+
+  // every vehicle of the day, with its position and Non Trip code
+  async function readDay(iso){
+    var nm=dateSheetName(iso);
+    if(!tabExists(nm)) return null;
+    var p=parseGrid(await loadNamedGrid(nm));
+    var H=p.hdr.map(function(h){ return String(h||"").trim(); });
+    var find=function(re){ for(var i=0;i<H.length;i++){ if(re.test(H[i])) return i; } return -1; };
+    var cV=find(/vehicle\s*no/i), cL=find(/vehicle\s*location/i), cN=find(/non\s*trip/i);
+    var cC=find(/capacity/i), cD=find(/in\s*date/i);
+    var out=[];
+    p.body.forEach(function(r){
+      var veh=String((r[cV]==null?"":r[cV])).trim(); if(!veh) return;
+      var nt=String((r[cN]==null?"":r[cN])).trim(); if(!nt) return;
+      var code=(typeof SHORT_MAP!=="undefined" && SHORT_MAP[nt]) ? SHORT_MAP[nt] : "";
+      if(!code) return;
+      var cap=cC>-1 ? String((r[cC]==null?"":r[cC])).trim() : "";
+      var ind=cD>-1 ? String((r[cD]==null?"":r[cD])).trim() : "";
+      out.push({veh:veh, loc:posOf(r[cL]), code:code, cap:cap, date:ind});
+    });
+    return out;
+  }
+  // one section as lines: category, vehicles (a dash when there is none)
+  function sectionLines(sec, rows){
+    var lines=[], total=0;
+    sec.cats.forEach(function(code){
+      var vs=rows.filter(function(x){ return x.loc===sec.key && x.code===code; }).map(function(x){ return {veh:x.veh, cap:x.cap, date:x.date}; });
+      total+=vs.length;
+      var n=vs.length;
+      if(!vs.length) vs=[{veh:"—", cap:"", date:""}];
+      lines.push({cat:labelOf(code), n:n, vehicles:vs.map(function(x){ return typeof x==="string" ? {veh:x, cap:"", date:""} : x; })});
+    });
+    return {lines:lines, total:total};
+  }
+  function build(iso, rows){
+    var secs=NT_SECTIONS.map(function(sec){ var s=sectionLines(sec, rows); s.sec=sec; return s; });
+    // each section lists its categories and vehicles, then its own Total directly under its last vehicle
+    secs.forEach(function(s){
+      s.items=[];
+      s.lines.forEach(function(L){
+        for(var v=0; v<L.vehicles.length; v++){ s.items.push({first:v===0, cat:L.cat, n:L.n, span:L.vehicles.length, veh:L.vehicles[v].veh, cap:L.vehicles[v].cap, date:L.vehicles[v].date}); }
+      });
+      s.items.push({total:true, n:s.total});
+    });
+    var maxRows=0; secs.forEach(function(s){ if(s.items.length>maxRows) maxRows=s.items.length; });
+    var d=iso.split("-"), dateTxt=d[2]+"-"+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+d[1]-1]+"-"+d[0];
+    var ncol=secs.length*5-1;
+    var h='<table style="border-collapse:collapse;width:100%;font-size:12px;background:#fff">';
+    h+='<tr><td colspan="'+ncol+'" style="font-size:15px;font-weight:900;text-align:center;border:0;padding:4px;color:#000">Unique Cement Industries Ltd. (UCIL)</td></tr>';
+    h+='<tr><td colspan="'+ncol+'" style="font-size:12px;text-align:center;border:0;padding:2px;color:#000">Transport Department · NON TRIP REPORT · '+dateTxt+'</td></tr>';
+    h+='<tr>'; secs.forEach(function(s,i){ h+='<td colspan="4" style="'+NT_TH+'background:'+s.sec.color+';color:#fff;font-size:13px">'+s.sec.name+'</td>'+(i<secs.length-1?'<td style="border:0;width:12px"></td>':''); }); h+='</tr>';
+    h+='<tr>'; secs.forEach(function(s,i){ h+='<td style="'+NT_TH+'background:'+s.sec.light+'">Non Trip</td><td style="'+NT_TH+'background:'+s.sec.light+'">Vehicle No.</td><td style="'+NT_TH+'background:'+s.sec.light+'">Capacity</td><td style="'+NT_TH+'background:'+s.sec.light+'">In Date</td>'+(i<secs.length-1?'<td style="border:0"></td>':''); }); h+='</tr>';
+    for(var r=0;r<maxRows;r++){
+      h+='<tr>';
+      secs.forEach(function(s,si){
+        var it=s.items[r];
+        if(it && it.total){
+          h+='<td style="'+NT_TDL+'background:#92d050">Total</td><td colspan="3" style="'+NT_TD+'background:#92d050;font-weight:900">'+it.n+' vehicles</td>';
+        } else if(it){
+          if(it.first){ h+='<td rowspan="'+it.span+'" style="'+NT_TDL+'background:'+s.sec.light+'">'+it.cat+' <span style="color:#4338ca">('+it.n+')</span></td>'; }
+          h+='<td style="'+NT_TXT+'">'+it.veh+'</td><td style="'+NT_TD+'">'+(it.cap||"")+'</td><td style="'+NT_TD+'">'+(it.date||"")+'</td>';
+        } else {
+          h+='<td style="border:0;background:#fff"></td><td style="border:0;background:#fff"></td><td style="border:0;background:#fff"></td><td style="border:0;background:#fff"></td>';
+        }
+        if(si<secs.length-1) h+='<td style="border:0"></td>';
+      });
+      h+='</tr>';
+    }
+    h+='</table>';
+    return h;
+  }
+  // the report is shown in its own frame, so the page styles cannot hide it
+  function frameDoc(inner){
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:12px 16px;font-family:Arial,"Noto Sans Bengali",sans-serif;background:#fff;color:#000} table{font-family:Arial,"Noto Sans Bengali",sans-serif} th,td{border:1px solid #94a3b8;padding:3px 6px;text-align:center;color:#000;vertical-align:middle} td{background:#fff}</style></head><body>'+inner+'</body></html>';
+  }
+  async function load(iso){
+    var body=document.getElementById("ntBody");
+    body.innerHTML='<p style="padding:16px">Loading...</p>';
+    try{
+      var rows=await readDay(iso);
+      if(rows===null){ body.innerHTML='<p style="padding:16px;color:#b91c1c">No day sheet for this date.</p>'; window._ntHtml=""; return; }
+      window._ntHtml=build(iso, rows);
+      body.innerHTML='<iframe id="ntFrame" title="Non Trip Report" style="width:100%;height:calc(100vh - 110px);border:0;background:#fff"></iframe>';
+      document.getElementById("ntFrame").srcdoc=frameDoc(window._ntHtml);
+    }catch(err){
+      console.error("Non Trip Report:", err);
+      body.innerHTML='<p style="padding:16px;color:#b91c1c">Report failed: '+String(err && err.message || err)+'</p>';
+    }
+  }
+  var curIso="";
+  window.openNonTrip=function(){
+    var v=document.getElementById("ntView"); if(!v) return;
+    curIso=(document.getElementById("rvDate")||{}).value || "";
+    document.body.classList.add("tm-open");
+    v.hidden=false;
+    load(curIso);
+  };
+  function exportXls(){
+    if(!window._ntHtml) return;
+    var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"></head><body>'+window._ntHtml+'</body></html>';
+    var blob=new Blob(["\ufeff",html],{type:"application/vnd.ms-excel"});
+    var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="Non_Trip_Report_"+curIso+".xls";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  var NT_PRINT='<style>@page{size:A4 landscape;margin:8mm}body{margin:6mm 8mm !important}table{font-size:9px;page-break-inside:avoid}th,td{padding:1px 4px !important}</style>';
+  function build2(){
+    if(document.getElementById("ntView")) return;
+    document.body.insertAdjacentHTML("beforeend",
+      '<div id="ntView" class="rv-ov" hidden><div class="rv-bar" style="position:sticky;top:0;display:flex;gap:10px;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid #e5e7eb;z-index:3">'
+      +'<button type="button" class="rv-btn" id="ntBack">← Back</button>'
+      +'<button type="button" class="rv-btn" id="ntXls">Export Excel</button>'
+      +'<button type="button" class="rv-btn" id="ntPrint">Print</button>'
+      +'</div><div id="ntBody" style="padding:12px 16px;overflow:auto"></div></div>');
+    document.getElementById("ntBack").addEventListener("click", function(){ document.getElementById("ntView").hidden=true; document.body.classList.remove("tm-open"); });
+    document.getElementById("ntXls").addEventListener("click", exportXls);
+    document.getElementById("ntPrint").addEventListener("click", function(){ if(window._ntHtml) printHtml("Non Trip Report", NT_PRINT + window._ntHtml); });
+    // the button on the Day Trip Summary page only
+    var rv=document.getElementById("reportView"), bar=rv && rv.querySelector(".rv-bar");
+    if(bar && !document.getElementById("ntrBtn")){
+      var b=document.createElement("button"); b.type="button"; b.id="ntrBtn"; b.className="rv-btn"; b.textContent="Non Trip Report";
+      b.addEventListener("click", function(){ window.openNonTrip(); });
+      bar.appendChild(b);
+    }
+  }
+  build2();
+  // the Day Trip Summary toolbar is drawn when its page opens, so check for the button now and then
+  setInterval(function(){
+    var rv=document.getElementById("reportView"), bar=rv && rv.querySelector(".rv-bar");
+    if(bar && !document.getElementById("ntrBtn")){
+      var b=document.createElement("button"); b.type="button"; b.id="ntrBtn"; b.className="rv-btn"; b.textContent="Non Trip Report";
+      b.addEventListener("click", function(){ window.openNonTrip(); });
+      bar.appendChild(b);
+    }
+  }, 1000);
 })();
 </script>
 </body>
