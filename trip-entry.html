@@ -2561,6 +2561,32 @@ mgrid.addEventListener("input", e=>{
   if(dp && iso) dp.value = iso;
 });
 
+// Today's day sheet: its Vehicle Location and Sub Location are checked with Entry Sheets
+// (run when the page opens or is refreshed). Past days are not touched.
+let todaySyncBusy = false;
+let todaySyncDone = 0;   // time of the last check: the check runs at most once every 10 minutes
+let todaySyncMsgShown = false;
+// The page works one day behind: its working day is yesterday
+function pageDayIso(){
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+async function syncTodayOnce(name){
+  if(!name || name !== dateSheetName(pageDayIso()) || todaySyncBusy) return;
+  if(Date.now() - todaySyncDone < 10 * 60 * 1000) return;
+  todaySyncBusy = true;
+  try{
+    const r = await runScript({action: "syncToday", sheetName: name});
+    todaySyncDone = Date.now();
+    // the message is shown once per page open, and only when something was changed or failed
+    if(r && r.ok && r.skipped){ if(!todaySyncMsgShown){ flash("সিট এখনো তৈরি হয়নি: " + name, true); todaySyncMsgShown = true; } }
+    else if(r && r.ok){ if((r.changed || 0) > 0 || !todaySyncMsgShown){ flash(name + " সিট Entry Sheets-এর সাথে মেলানো হয়েছে: " + (r.changed || 0) + " টি পরিবর্তন", true); todaySyncMsgShown = true; } }
+    else if(r){ flash("সিট মেলানো যায়নি: " + (r.error || "unknown")); }
+  }
+  catch(e){ todaySyncDone = Date.now(); console.warn("syncToday:", e && e.message); flash("সিট মেলানো যায়নি: " + (e && e.message || e)); }
+  finally{ todaySyncBusy = false; }
+}
+
 // Sends the save request through a script tag (JSONP style), which avoids browser CORS limits
 function runScript(payload){
   return new Promise((resolve,reject)=>{
@@ -4460,6 +4486,7 @@ async function applyDateView(){
       if(!tabExists(name)) throw new Error("no such tab");
       const cached = dayCacheGet(name);
       if(cached){ dayName = name; viewLocked = true; viewMode = "day"; renderGrid(cached); updateEditBtn(); shown = true; }
+      await syncTodayOnce(name);
       const g = await loadNamedGrid(name);
       if(g.length){
         dayCachePut(name, g);
@@ -4574,7 +4601,7 @@ function applyGhatBlock(grid){
     const cur = ghatStore[currentDate];
     if(Object.keys(m).length && !(cur && cur.dirty)){
       const rows = {};
-      ghatNames.forEach(n => { const v = m[key(n)]; if(v) rows[n] = {stock: v.stock, carry: v.carry}; });
+      ghatNames.forEach(n => { const v = m[String(n || "").trim().toLowerCase()]; if(v) rows[n] = {stock: v.stock, carry: v.carry}; });
       ghatStore[currentDate] = {locked: ghatIsLocked(currentDate), rows};
       ghatSaveStore();
     }
@@ -4641,19 +4668,24 @@ const stockOv = document.getElementById("stockOv");
 // The day's own saved Stock Bag and Carrying Bag (from the day sheet) go into the browser copy
 async function ensureGhatLocal(iso){
   if(!iso) return false;
-  if(ghatStore[iso] && ghatStore[iso].rows && Object.keys(ghatStore[iso].rows).length) return true;
   const nm = dateSheetName(iso);
-  if(!tabExists(nm)) return false;
+  // a stock change that has not reached the sheet yet is kept as it is in the browser
+  // only a change queued in the last 2 minutes is kept; an older unsent item must not hide the sheet's values
+  const pending = outboxGet().some(x => x.sheetName === nm && (x.type === "ghat" || x.type === "lock") && Date.now() - (x.at || 0) < 120000);
+  if(pending && ghatStore[iso] && ghatStore[iso].rows && Object.keys(ghatStore[iso].rows).length) return true;
+  // otherwise the Google sheet is the source: its Stock Bag / Carrying Bag values replace the browser copy
+  if(!tabExists(nm)) return !!(ghatStore[iso] && ghatStore[iso].rows && Object.keys(ghatStore[iso].rows).length);
   try{
     const g = await loadNamedGrid(nm);
     const m = ghatMapFromGrid(g);
-    if(!Object.keys(m).length) return false;
+    if(!Object.keys(m).length){ flash(nm + " শিটে Ghat Name / Stock Bag ব্লক পাওয়া যায়নি, তাই ব্রাউজারের মান দেখানো হচ্ছে"); return false; }
     const rows = {};
-    ghatNames.forEach(n => { const v = m[key(n)]; if(v) rows[n] = {stock: v.stock, carry: v.carry}; });
+    ghatNames.forEach(n => { const v = m[String(n || "").trim().toLowerCase()]; if(v) rows[n] = {stock: v.stock, carry: v.carry}; });
     ghatStore[iso] = {locked: !!ghatIsLocked(iso), rows: rows, dirty: false};
     ghatSaveStore();
+    flash(nm + " শিট থেকে স্টক পড়া হয়েছে: " + Object.keys(rows).length + " ঘাট");
     return true;
-  }catch(e){ return false; }
+  }catch(e){ flash("স্টক শিট থেকে পড়া যায়নি: " + (e && e.message || e)); return false; }
 }
 async function openStock(){
   const iso = currentDate;
@@ -4776,6 +4808,7 @@ async function reloadMain(){
   try{
     if(viewMode === "day" && dayName){
       try{
+        await syncTodayOnce(dayName);
         renderGrid(await loadNamedGrid(dayName));
         return;
       }catch(e){ dayName = null; viewLocked = false; viewMode = "main"; updateEditBtn(); }
@@ -5436,6 +5469,20 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
       bar.appendChild(b);
     }
   }, 1000);
+})();
+</script>
+
+<script>
+// On every page open or refresh, today's sheet is checked with Entry Sheets, whichever date is on screen.
+(async function todaySyncOnOpen(){
+  try{
+    await SESSION_READY;
+    const tn = dateSheetName(pageDayIso());
+    await syncTodayOnce(tn);
+    if(typeof currentDate !== "undefined" && dateSheetName(currentDate) === tn && typeof reloadMain === "function"){
+      reloadMain();
+    }
+  }catch(e){ console.warn("todaySyncOnOpen:", e && e.message); }
 })();
 </script>
 </body>
