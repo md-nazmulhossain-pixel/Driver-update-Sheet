@@ -1880,7 +1880,7 @@ async function loadSheet(){
 let dayName = null, viewLocked = false;
 function loadNamedSheetJson(name){
   return new Promise((resolve,reject)=>{
-    const cb="gvizDay_"+Date.now();
+    const cb="gvizDay_"+Date.now()+"_"+Math.random().toString(36).slice(2,7);
     const s=document.createElement("script");
     const timer=setTimeout(()=>{cleanup();reject(new Error("Timed out"));},15000);
     function cleanup(){delete window[cb];s.remove();clearTimeout(timer);}
@@ -3948,6 +3948,22 @@ function truckAbsorbDay(veh, day, g){
   });
 }
 
+// Reads one day sheet for the Truck Wise Summary: a slow or failed read is tried again,
+// and if the sheet still cannot be read the browser's copy of that day is used, so no day is left empty
+async function readDayGrid(name){
+  let lastErr = null;
+  for(let a = 0; a < 3; a++){
+    try{
+      const g = await loadNamedGrid(name);
+      if(g && g.length){ dayCachePut(name, g); return g; }
+      lastErr = new Error("empty");
+    }catch(e){ lastErr = e; }
+    await new Promise(r => setTimeout(r, 700 * (a + 1)));
+  }
+  const cached = dayCacheGet(name);
+  if(cached && cached.length) return cached;
+  throw lastErr || new Error("not found");
+}
 async function collectTruck(iso){
   await refreshSheetNames();
   if(!sheetNames) throw new Error("Could not read the list of sheets");
@@ -3965,7 +3981,7 @@ async function collectTruck(iso){
   const worker = async () => {
     while(next < jobs.length){
       const j = jobs[next++];
-      try{ truckAbsorbDay(veh, j.day, await loadNamedGrid(j.name)); }catch(e){ /* skip unreadable day */ }
+      try{ truckAbsorbDay(veh, j.day, await readDayGrid(j.name)); }catch(e){ /* skip a day that cannot be read at all */ }
     }
   };
   await Promise.all(Array.from({length: Math.min(4, jobs.length)}, worker));
@@ -5012,7 +5028,7 @@ td.sel-cell{background:#dbeafe !important;outline:2px solid #3b82f6;outline-offs
   function exportXls(){
     var t=tblEl(); if(!t) return;
     var hr=headRow(t), rs=bodyRows(t), n=hr.cells.length;
-    var TD='border:1px solid #9ca3af;font-family:Arial;font-size:10pt;text-align:center;vertical-align:middle;padding:2px 4px;';
+    var TD='border:1px solid #9ca3af;font-family:Arial;font-size:10pt;text-align:center;vertical-align:middle;padding:2px 4px;mso-number-format:\\@;';
     var TH='border:1px solid #9ca3af;background:#4f46e5;color:#ffffff;font-weight:bold;font-family:Arial;font-size:10pt;text-align:center;vertical-align:middle;padding:4px;';
     var html='<table style="border-collapse:collapse"><tr><td colspan="'+n+'" style="font-family:Arial;font-size:16pt;font-weight:bold;text-align:left;border:0;padding:6px 2px">Vehicle Trip Entry Sheet — '+((typeof currentDate!=="undefined"&&currentDate)?currentDate:"")+'</td></tr><tr>';
     for(var c=0;c<n;c++) html+='<th style="'+TH+'">'+txt(hr.cells[c])+'</th>';
@@ -5337,10 +5353,10 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
   function posOf(loc){ var s=String(loc||""); if(/factory/i.test(s)) return "factory"; if(/ghat/i.test(s)) return "ghat"; if(/bulk/i.test(s)) return "bulk"; return ""; }
 
   // every vehicle of the day, with its position and Non Trip code
-  async function readDay(iso){
+  async function readDay(iso, g){
     var nm=dateSheetName(iso);
     if(!tabExists(nm)) return null;
-    var p=parseGrid(await loadNamedGrid(nm));
+    var p=parseGrid(g||await loadNamedGrid(nm));
     var H=p.hdr.map(function(h){ return String(h||"").trim(); });
     var find=function(re){ for(var i=0;i<H.length;i++){ if(re.test(H[i])) return i; } return -1; };
     var cV=find(/vehicle\s*no/i), cL=find(/vehicle\s*location/i), cN=find(/non\s*trip/i);
@@ -5432,6 +5448,7 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
     v.hidden=false;
     load(curIso);
   };
+  window.ntDayHtml=async function(iso,g){ var rows=await readDay(iso,g); return rows===null?null:build(iso,rows); };
   function exportXls(){
     if(!window._ntHtml) return;
     var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"></head><body>'+window._ntHtml+'</body></html>';
@@ -5483,6 +5500,249 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
       reloadMain();
     }
   }catch(e){ console.warn("todaySyncOnOpen:", e && e.message); }
+})();
+</script>
+<script>
+/* Monthly Export: one .xls workbook (Excel 2003 XML) with formatted sheets for every day and every report of the month */
+(function(){
+  var PARALLEL=6, PRESS_MS=1200;
+  var TD_STYLE='border:1px solid #9ca3af;font-family:Arial;font-size:10pt;text-align:center;vertical-align:middle;padding:2px 4px;';
+  var TH_STYLE='border:1px solid #9ca3af;background:#4f46e5;color:#ffffff;font-weight:bold;font-family:Arial;font-size:10pt;text-align:center;vertical-align:middle;padding:4px;';
+
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function isNum(t){ return /^-?(0|[1-9]\d*)(\.\d+)?$/.test(t); }
+
+  function colorHex(c){
+    if(!c) return "";
+    var m=/rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/.exec(c);
+    if(m) return "#"+[m[1],m[2],m[3]].map(function(x){ return (+x).toString(16).padStart(2,"0"); }).join("").toUpperCase();
+    if(/^#[0-9a-f]{6}$/i.test(c)) return c.toUpperCase();
+    if(/^#[0-9a-f]{3}$/i.test(c)) return ("#"+c.slice(1).split("").map(function(x){ return x+x; }).join("")).toUpperCase();
+    return "";
+  }
+  // formatting read from the cell's inline style
+  function styleOf(el){
+    var st=el.style, fw=String(st.fontWeight||""), fs=st.fontSize||"", f=parseFloat(fs), bd=st.border||st.borderTop||"";
+    var ta=st.textAlign, va=st.verticalAlign;
+    return {
+      bg:colorHex(st.backgroundColor), fg:colorHex(st.color)||"#000000",
+      bold: /bold|[6-9]00/.test(fw) || el.tagName==="TH",
+      size: isNaN(f) ? 10 : Math.round(/px/.test(fs) ? f*0.75 : f),
+      h: ta==="right"?"Right" : (ta==="center" || el.tagName==="TH") ? "Center" : "Left",
+      v: va==="top"?"Top" : va==="bottom"?"Bottom" : "Center",
+      border: /solid/.test(bd) && !/none/.test(bd)
+    };
+  }
+
+  // one table to positioned cells; colspan and rowspan respected
+  function tableCells(tb, rowOffset){
+    var cells=[], occ={}, maxC=0, nRows=0;
+    [].forEach.call(tb.rows, function(tr, ri){
+      var c=0;
+      [].forEach.call(tr.cells, function(td){
+        while(occ[(ri)+","+c]) c++;
+        var cs=td.colSpan||1, rs=td.rowSpan||1;
+        cells.push({r:ri+rowOffset, c:c, cs:cs, rs:rs, text:(td.textContent||"").replace(/\s+/g," ").trim(), st:styleOf(td)});
+        for(var a=0;a<rs;a++) for(var b=0;b<cs;b++) occ[(ri+a)+","+(c+b)]=1;
+        c+=cs; maxC=Math.max(maxC,c-1);
+      });
+      nRows=ri+1;
+    });
+    return {cells:cells, rows:nRows, cols:maxC+1};
+  }
+  // several tables in one HTML string, stacked with a blank row between
+  function htmlModel(html){
+    var box=document.createElement("div"); box.innerHTML=html||"";
+    var all=[], row=0, maxC=0;
+    box.querySelectorAll("table").forEach(function(tb){
+      var m=tableCells(tb,row);
+      all=all.concat(m.cells); maxC=Math.max(maxC,m.cols-1); row+=m.rows+1;
+    });
+    return {cells:all, rows:row, cols:maxC+1};
+  }
+  // a day's grid as a formatted table: header row in purple, body with borders
+  function gridModel(grid){
+    var hi=grid.findIndex(function(r){ return r.some(function(x){ return /vehicle\s*location/i.test(String(x)); }); });
+    if(hi<0) hi=0;
+    var t=document.createElement("table");
+    grid.forEach(function(r,i){
+      var tr=document.createElement("tr");
+      r.forEach(function(v){
+        var td=document.createElement(i===hi?"th":"td");
+        td.textContent=String(v==null?"":v);
+        td.setAttribute("style", i===hi ? TH_STYLE : (i<hi ? "font-family:Arial;font-size:12pt;font-weight:bold;text-align:left;border:0;" : TD_STYLE));
+        tr.appendChild(td);
+      });
+      t.appendChild(tr);
+    });
+    return tableCells(t,0);
+  }
+
+  // Excel 2003 XML workbook: styles, borders, merges, column widths, text-safe vehicle numbers
+  function workbookXml(sheets){
+    var styles=[], idx={};
+    function styleId(st, text){
+      var key=JSON.stringify([st.bg,st.fg,st.bold,st.size,st.h,st.v,st.border,text]);
+      if(idx[key]===undefined){ idx[key]=styles.length; styles.push({st:st, text:text}); }
+      return "s"+(idx[key]+1);
+    }
+    var body=sheets.map(function(sh){
+      var m=sh.model, colW=[], i;
+      for(i=0;i<m.cols;i++) colW[i]=8;
+      m.cells.forEach(function(x){ if(x.cs===1 && x.text) colW[x.c]=Math.max(colW[x.c], Math.min(x.text.length,45)); });
+      var cols=colW.map(function(w){ return '<Column ss:AutoFitWidth="0" ss:Width="'+Math.round(Math.max(40,w*6.4+10))+'"/>'; }).join("");
+      var byRow={}, rowsX="";
+      m.cells.forEach(function(x){ (byRow[x.r]=byRow[x.r]||[]).push(x); });
+      for(var r=0;r<m.rows;r++){
+        rowsX+='<Row>';
+        (byRow[r]||[]).sort(function(a,b){ return a.c-b.c; }).forEach(function(x){
+          var num=isNum(x.text);
+          var at=' ss:Index="'+(x.c+1)+'" ss:StyleID="'+styleId(x.st, !num)+'"';
+          if(x.cs>1) at+=' ss:MergeAcross="'+(x.cs-1)+'"';
+          if(x.rs>1) at+=' ss:MergeDown="'+(x.rs-1)+'"';
+          var data = num ? '<Data ss:Type="Number">'+x.text+'</Data>' : '<Data ss:Type="String">'+esc(x.text)+'</Data>';
+          rowsX+='<Cell'+at+'>'+data+'</Cell>';
+        });
+        rowsX+='</Row>';
+      }
+      return '<Worksheet ss:Name="'+esc(sh.name)+'"><Table ss:ExpandedColumnCount="'+Math.max(m.cols,1)+'" ss:ExpandedRowCount="'+Math.max(m.rows,1)+'" x:FullColumns="1" x:FullRows="1">'+cols+rowsX+'</Table>'+
+             '<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Landscape"/></PageSetup><FitToPage/><Print><FitHeight>0</FitHeight></Print></WorksheetOptions></Worksheet>';
+    }).join("");
+    var sx=styles.map(function(s,i){
+      var x='<Style ss:ID="s'+(i+1)+'"><Alignment ss:Horizontal="'+s.st.h+'" ss:Vertical="'+s.st.v+'"/>';
+      if(s.st.border) x+='<Borders>'+["Top","Left","Bottom","Right"].map(function(p){ return '<Border ss:Position="'+p+'" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#9CA3AF"/>'; }).join("")+'</Borders>';
+      x+='<Font ss:FontName="Arial" ss:Size="'+s.st.size+'" ss:Color="'+s.st.fg+'"'+(s.st.bold?' ss:Bold="1"':'')+'/>';
+      if(s.st.bg) x+='<Interior ss:Color="'+s.st.bg+'" ss:Pattern="Solid"/>';
+      if(s.text) x+='<NumberFormat ss:Format="@"/>';
+      return x+'</Style>';
+    }).join("");
+    return '<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>'+
+      '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" xmlns:html="http://www.w3.org/TR/REC-html40">'+
+      '<Styles><Style ss:ID="Default" ss:Name="Normal"><Font ss:FontName="Arial" ss:Size="10"/></Style>'+sx+'</Styles>'+body+'</Workbook>';
+  }
+
+  // runs fn over items, n at a time; a failed item gives null
+  async function pool(items, n, fn, onDone){
+    var out=new Array(items.length), next=0, done=0;
+    async function worker(){
+      while(next<items.length){
+        var i=next++;
+        try{ out[i]=await fn(items[i],i); }catch(e){ console.warn("Monthly export:", e && e.message); out[i]=null; }
+        done++; if(onDone) onDone(done, items.length);
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(n,items.length)}, worker));
+    return out;
+  }
+
+  var busy=false;
+  async function exportMonth(){
+    if(busy) return;
+    var iso=(document.getElementById("rvDate")||{}).value || (typeof currentDate!=="undefined" ? currentDate : "");
+    if(!iso){ alert("Please choose a date first."); return; }
+    var ym=iso.slice(0,7), last=new Date(+iso.slice(0,4), +iso.slice(5,7), 0).getDate();
+    var xb=document.getElementById("mainXls"), label=xb?xb.textContent:"";
+    busy=true; if(xb) xb.disabled=true;
+    try{
+      await refreshSheetNames();
+      var days=[];
+      for(var d=1; d<=last; d++){
+        var diso=ym+"-"+String(d).padStart(2,"0"), nm=dateSheetName(diso);
+        if(tabExists(nm)) days.push({iso:diso, nm:nm});
+      }
+
+      // every day sheet is read once, several at a time
+      var grids=await pool(days, PARALLEL, function(x){ return loadNamedGrid(x.nm); },
+        function(n,t){ if(xb) xb.textContent="Loading "+n+"/"+t+"…"; });
+
+      if(xb) xb.textContent="Building…";
+      var sheets=[], tripHtml="", ntHtml="", cum=new Map();
+      days.forEach(function(x,i){
+        var g=grids[i]; if(!g) return;
+        var caption='<table><tr><td><b>'+x.nm+'</b></td></tr></table>';
+        try{
+          sheets.push({name:"Data "+x.nm, model:gridModel(g)});
+          var pg=parseGrid(g);
+          var today=summarizeRows(pg.hdr, pg.body);
+          var ghat=ghatMapFromGrid(g);
+          var cumAll=mergeGroups(mergeGroups(new Map(), cum), today);
+          tripHtml += caption + dayReportExport({iso:x.iso, today:today, cumAll:cumAll, hasSheet:true, monthStart:x.iso.slice(0,8)+"01", ghat:ghat});
+          mergeGroups(cum, today);
+        }catch(e){ console.warn("Monthly export, "+x.nm+":", e && e.message); }
+      });
+      // Non Trip per day, from the same grids
+      for(var k=0;k<days.length;k++){
+        if(!grids[k]) continue;
+        try{ var nt=await window.ntDayHtml(days[k].iso, grids[k]); ntHtml += '<table><tr><td><b>'+days[k].nm+'</b></td></tr></table>' + (nt||""); }
+        catch(e){ console.warn("Non Trip "+days[k].nm+":", e && e.message); }
+      }
+
+      var rep=await Promise.all([collectAnalysis(iso,true,true), collectTruck(iso)]);
+      var an=rep[0], tr=rep[1];
+      var reports=[
+        {name:"Day Trip Summary", model:htmlModel(tripHtml)},
+        {name:"Non Trip Report", model:htmlModel(ntHtml)},
+        {name:"Trip Analysis", model:htmlModel(analysisHtml(an,true))},
+        {name:"Performance", model:htmlModel(perfHtml(an,true))},
+        {name:"Truck Wise", model:htmlModel(truckTable(tr,"",true))}
+      ];
+      var all=reports.concat(sheets), used={};
+      all.forEach(function(s){
+        var b=s.name.replace(/[\[\]\*\/\\\?:]/g,"-").slice(0,31), out=b, n=2;
+        while(used[out]) out=b.slice(0,28)+"_"+(n++);
+        used[out]=1; s.name=out;
+      });
+      var xml=workbookXml(all);
+      var a=document.createElement("a");
+      a.href=URL.createObjectURL(new Blob([xml],{type:"application/vnd.ms-excel"}));
+      a.download="Month_Report_"+ym+".xls";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 10000);
+    }catch(err){
+      console.error("Monthly export:", err);
+      alert("Export failed: "+((err && err.message) || err));
+    }finally{
+      busy=false;
+      if(xb){ xb.disabled=false; xb.textContent=label; }
+    }
+  }
+
+  // long press on Excel Export shows the Monthly option
+  var pop=null;
+  function hidePop(){ if(pop) pop.style.display="none"; }
+  function showPop(anchor){
+    if(!pop){
+      pop=document.createElement("div"); pop.id="xlsPop";
+      pop.style.cssText="position:fixed;z-index:9999;display:none;background:#fff;color:#111;border:1px solid #d1d5db;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:6px;min-width:210px;";
+      var it=document.createElement("button");
+      it.type="button"; it.id="xlsPopMonth"; it.textContent="Monthly Export (All)";
+      it.style.cssText="display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;border-radius:7px;cursor:pointer;font:600 13px Arial,sans-serif;color:#111;";
+      it.addEventListener("click", function(){ hidePop(); exportMonth(); });
+      pop.appendChild(it); document.body.appendChild(pop);
+    }
+    var r=anchor.getBoundingClientRect();
+    pop.style.left=Math.max(8,r.left)+"px"; pop.style.top=(r.bottom+6)+"px";
+    pop.style.display="block";
+  }
+  document.addEventListener("pointerdown", function(e){ if(pop && pop.style.display!=="none" && !pop.contains(e.target)) hidePop(); }, true);
+  // a long press is not a click: the normal export is skipped for that press
+  document.addEventListener("click", function(e){
+    if(window._xlsLong && e.target.closest && e.target.closest("#mainXls")){
+      window._xlsLong=false; e.stopImmediatePropagation(); e.preventDefault();
+    }
+  }, true);
+  function attachPress(b){
+    if(b.dataset.lp) return; b.dataset.lp="1";
+    b.style.webkitTouchCallout="none"; b.style.userSelect="none";
+    var timer=null;
+    b.addEventListener("pointerdown", function(){
+      window._xlsLong=false; clearTimeout(timer);
+      timer=setTimeout(function(){ window._xlsLong=true; showPop(b); }, PRESS_MS);
+    });
+    ["pointerup","pointerleave","pointercancel"].forEach(function(ev){ b.addEventListener(ev, function(){ clearTimeout(timer); }); });
+    b.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  }
+  setInterval(function(){ var x=document.getElementById("mainXls"); if(x) attachPress(x); }, 1000);
 })();
 </script>
 </body>
