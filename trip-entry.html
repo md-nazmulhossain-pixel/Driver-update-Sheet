@@ -1377,6 +1377,17 @@ body.in-report #sbar,body.in-report #sbar *,body.in-report #tripBurger,body.in-r
 body.in-report #tripChip{right:12px!important;top:10px!important}
 .rv-ov > .rv-bar{padding-right:210px!important}
 </style>
+<style id="darkDateFix">
+/* dark mode: the date text uses the theme text colour, not the light-mode fixed colour */
+:root[data-theme="dark"] .dlbl,
+:root:not([data-theme="light"]) .dlbl{color:var(--text)!important}
+:root[data-theme="dark"] .dlbl:not(#datebox .dlbl),
+:root:not([data-theme="light"]) .dlbl:not(#datebox .dlbl){background:var(--surface-2)!important;border-color:var(--border)!important}
+:root[data-theme="dark"] #datebox .dlbl,
+:root:not([data-theme="light"]) #datebox .dlbl{background:transparent!important;border:0!important}
+:root[data-theme="dark"] .dlbl:hover,
+:root:not([data-theme="light"]) .dlbl:hover{border-color:var(--primary)!important}
+</style>
 </head>
 <body class="loggedin pending">
 <aside class="sbar" id="sbar" aria-label="Menu">
