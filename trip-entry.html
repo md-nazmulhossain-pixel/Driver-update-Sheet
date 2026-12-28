@@ -1265,8 +1265,120 @@ html .sbar:not(.open),html.theme-grey .sbar:not(.open){background:transparent!im
 #ntBody tr{display:table-row !important}
 #ntBody td,#ntBody th{display:table-cell !important;visibility:visible !important}
 </style>
+<style id="viewOnlyCss">
+/* ===== View-only (Trip group "View") ===== */
+body.pending .card,body.pending #status,body.pending #loader,body.pending .wrap{visibility:hidden}
+#viewHome{display:none;box-sizing:border-box;width:100%;align-self:stretch;padding:22px 14px 40px}
+.vh-wrap{max-width:1120px;margin:0 auto;width:100%}
+body.view-only #viewHome{display:block;animation:fadeUp .5s var(--ease) both}
+body.view-only .card,body.view-only #status,body.view-only #loader,body.view-only .wrap{display:none!important}
+body.view-only #tripFly [data-rep="main"],body.view-only .menu-item[data-act="master"]{display:none!important}
+.vh-title{font-size:14px;font-weight:700;color:var(--muted);margin:4px 4px 16px;letter-spacing:.2px}
+.vh-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;width:100%}
+@media (max-width:900px){.vh-grid{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:520px){.vh-grid{grid-template-columns:repeat(2,1fr);gap:12px}}
+.vh-tile{
+  position:relative;aspect-ratio:1/1;width:100%;border:0;border-radius:22px;padding:16px;
+  color:#fff;cursor:pointer;font:inherit;text-align:left;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
+  background:linear-gradient(135deg,var(--c1),var(--c2));
+  box-shadow:0 16px 32px -14px var(--c1);
+  animation:fadeUp .5s var(--ease) both;animation-delay:calc(var(--i,0)*70ms);
+  transition:transform .25s var(--ease),box-shadow .25s,filter .25s;
+}
+.vh-tile::after{content:"";position:absolute;right:-34px;top:-34px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.18);pointer-events:none}
+.vh-tile:hover{transform:translateY(-5px) scale(1.02);box-shadow:0 22px 40px -14px var(--c1);filter:brightness(1.05)}
+.vh-tile:active{transform:scale(.97)}
+.vh-tile:focus-visible{outline:3px solid var(--primary-soft);outline-offset:3px}
+.vh-ic{width:46px;height:46px;border-radius:15px;background:rgba(255,255,255,.22);display:grid;place-items:center;position:relative}
+.vh-ic svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vh-name{font-size:15px;font-weight:700;line-height:1.25;position:relative}
+</style>
+<style id="vhTile3d">
+/* ===== 3D report tiles with larger icon badges ===== */
+.vh-grid{perspective:1000px;padding:10px 6px 22px}
+.vh-tile{
+  --lift:0px;--rx:0deg;--ry:0deg;
+  transform-style:preserve-3d;
+  transform:translateY(var(--lift)) rotateX(var(--rx)) rotateY(var(--ry));
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.45),
+    inset 0 -6px 0 rgba(0,0,0,.16),
+    0 12px 0 -2px rgba(15,23,42,.35),
+    0 28px 40px -12px rgba(15,23,42,.45);
+  transition:transform .25s var(--ease),box-shadow .25s,filter .25s;
+  padding:18px;
+}
+.vh-tile:hover{--lift:-8px;filter:brightness(1.06)}
+.vh-tile:active{--lift:6px;box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(0,0,0,.2),0 4px 0 -2px rgba(15,23,42,.35),0 10px 18px -8px rgba(15,23,42,.4)}
+.vh-tile::after{transform:translateZ(-1px)}
+.vh-ic{
+  width:72px;height:72px;border-radius:22px;
+  background:linear-gradient(145deg,rgba(255,255,255,.55),rgba(255,255,255,.12));
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.7),inset 0 -3px 0 rgba(0,0,0,.12),0 10px 0 -3px rgba(0,0,0,.22),0 18px 26px -8px rgba(0,0,0,.35);
+  transform:translateZ(46px);
+}
+.vh-ic svg{width:40px;height:40px;stroke-width:2.2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.vh-name{transform:translateZ(30px);text-shadow:0 2px 6px rgba(0,0,0,.3);font-size:15px}
+</style>
+<style id="reportHomeCss">
+/* report pages: no menu button, no side menu. Home sits in the same line, centred */
+#reportView .menu-wrap:not(.pos-wrap),#truckView .menu-wrap:not(.pos-wrap),
+#analysisView .menu-wrap:not(.pos-wrap),#perfView .menu-wrap:not(.pos-wrap),
+#tmView .menu-wrap:not(.pos-wrap),#ntView .menu-wrap:not(.pos-wrap),
+.rv-ov .rpt-open{display:none!important}
+body.in-report #sbar,body.in-report #sbar *,body.in-report #tripBurger,body.in-report #tripFly{display:none!important}
+.rv-ov > .rv-bar{flex-wrap:wrap!important;align-items:center;justify-content:flex-start!important}
+.rpt-home-row{flex:0 0 auto;display:flex}
+.rpt-sp{flex:1 1 0;min-width:0}
+.rv-ov .rpt-home{
+  display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border:0;border-radius:8px;cursor:pointer;
+  font:700 13px/1 Arial,Helvetica,sans-serif;color:#fff;background:#0f766e;
+  box-shadow:0 1px 2px rgba(15,23,42,.25),inset 0 1px 0 rgba(255,255,255,.12);
+  transition:background .15s,transform .1s;
+}
+.rv-ov .rpt-home::after{display:none}
+.rv-ov .rpt-home .hm-ic{display:inline-grid;place-items:center;flex:0 0 auto}
+.rv-ov .rpt-home .hm-ic svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.rv-ov .rpt-home:hover{background:#115e59}
+.rv-ov .rpt-home:active{transform:scale(.97)}
+</style>
+<style id="glassHomeCss">
+/* Home: glass pill at the right end of the report bar, animated */
+.rpt-home-row{margin-left:4px;flex:0 0 auto;display:flex;align-items:center}
+.rv-ov .rpt-home{
+  position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:9px;
+  padding:9px 18px 9px 10px;border-radius:999px;cursor:pointer;
+  font:700 13px/1 Arial,Helvetica,sans-serif;letter-spacing:.3px;color:#0b4f4a;
+  background:linear-gradient(160deg,rgba(255,255,255,.75) 0%,rgba(204,251,241,.45) 55%,rgba(153,246,228,.35) 100%);
+  border:1px solid rgba(255,255,255,.9);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -2px 4px rgba(15,118,110,.15),0 8px 20px -6px rgba(15,118,110,.45);
+  -webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);
+  animation:glassFloat 3.4s ease-in-out infinite;
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.rv-ov .rpt-home::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.85) 50%,transparent 65%);
+  transform:translateX(-100%);animation:glassSweep 3.6s ease-in-out infinite}
+.rv-ov .rpt-home::after{display:none}
+.rv-ov .rpt-home .hm-ic{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;flex:0 0 auto;
+  background:linear-gradient(160deg,#14b8a6,#0f766e);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 6px rgba(15,118,110,.4);
+  animation:glassPulse 2.2s ease-in-out infinite}
+.rv-ov .rpt-home .hm-ic svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rv-ov .rpt-home:hover{transform:translateY(-2px) scale(1.03);box-shadow:inset 0 1px 0 #fff,0 12px 26px -6px rgba(15,118,110,.55)}
+.rv-ov .rpt-home:active{transform:scale(.96)}
+@keyframes glassSweep{0%,55%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes glassFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes glassPulse{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 0 rgba(20,184,166,.5)}50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 6px rgba(20,184,166,0)}}
+@media (prefers-reduced-motion:reduce){.rv-ov .rpt-home,.rv-ov .rpt-home::before,.rv-ov .rpt-home .hm-ic{animation:none}}
+</style>
+<style id="homeClearChip">
+/* report pages: the profile card moves to the corner and the bar leaves room for it, so Home is not covered */
+body.in-report #tripChip{right:12px!important;top:10px!important}
+.rv-ov > .rv-bar{padding-right:210px!important}
+</style>
 </head>
-<body class="loggedin">
+<body class="loggedin pending">
 <aside class="sbar" id="sbar" aria-label="Menu">
   <button class="sbToggle" id="sbToggle" type="button" aria-label="Open or close menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
   <div class="sbSwRow"><label class="sbSwitch" title="White / Grey background"><input type="checkbox" id="themeSw"><span class="swTrack"><span class="swKnob"></span></span><span class="swLbl">Grey background</span></label></div>
@@ -1350,6 +1462,18 @@ html .sbar:not(.open),html.theme-grey .sbar:not(.open){background:transparent!im
   <h1>Vehicle Trip Entry Sheet</h1>
   <p id="subtitle">Loading...</p>
 </header>
+<section id="viewHome" aria-label="Reports">
+ <div class="vh-wrap">
+  <div class="vh-title">Reports</div>
+  <div class="vh-grid">
+    <button type="button" class="vh-tile" data-rep="day" style="--i:0;--c1:#4f46e5;--c2:#7c3aed"><span class="vh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="vh-name">Day Trip Summary</span></button>
+    <button type="button" class="vh-tile" data-rep="truck" style="--i:1;--c1:#0891b2;--c2:#14b8a6"><span class="vh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="vh-name">Truck Wise Summary</span></button>
+    <button type="button" class="vh-tile" data-rep="analysis" style="--i:2;--c1:#ea580c;--c2:#f59e0b"><span class="vh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="vh-name">Trip Analysis</span></button>
+    <button type="button" class="vh-tile" data-rep="perf" style="--i:3;--c1:#db2777;--c2:#ec4899"><span class="vh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M12 5V3"/></svg></span><span class="vh-name">Performance Report</span></button>
+    <button type="button" class="vh-tile" data-rep="tmr" style="--i:4;--c1:#059669;--c2:#22c55e"><span class="vh-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span class="vh-name">Total Months Trip Report</span></button>
+  </div>
+ </div>
+</section>
 
 <div class="card">
   <div class="toolbar">
@@ -1483,6 +1607,17 @@ function showGate(html){
   if(!d.trip){ showGate("<div>এই পেজ শুধু Trip Group-এর জন্য।<br><a href=\"index.html\" style=\"color:#7dd3fc\">মূল পেজে ফিরুন</a></div>"); SESSION_RESOLVE(false); return; }
   SESSION = { pin: token, trip: d.trip, name: (d.person && d.person.name) || "", title: (d.person && d.person.title) || "", photo: (d.person && d.person.photo) || "" };
   document.getElementById("sessionGate").style.display = "none";
+  // Trip group "View": open and read only. The entry grid is hidden and the five report tiles show instead.
+  const viewOnly = SESSION.trip === "view";
+  document.body.classList.toggle("view-only", viewOnly);
+  if(viewOnly){
+    document.querySelectorAll('.menu-item[data-act="main"]').forEach(b => { b.textContent = "Home"; });
+    document.querySelectorAll(".vh-tile").forEach(b => b.addEventListener("click", () => {
+      const t = document.querySelector('#tripFly button[data-rep="' + b.dataset.rep + '"]');
+      if(t) t.click();
+    }));
+  }
+  document.body.classList.remove("pending");
   SESSION_RESOLVE(true);
 })();
 
@@ -1596,7 +1731,7 @@ function tripLogout(){
     markUsed("trip");
 })();
 /* ---------- Profile chip (same look as the dashboard) ---------- */
-const TRIP_LABEL = { factory: "Factory", ghat: "Ghat", bulk: "Bulk", admin: "Admin" };
+const TRIP_LABEL = { factory: "Factory", ghat: "Ghat", bulk: "Bulk", admin: "Admin", view: "View" };
 const tripChip = document.createElement("div");
 tripChip.id = "tripChip"; tripChip.hidden = true;
 document.body.appendChild(tripChip);
@@ -5743,6 +5878,68 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
     b.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   }
   setInterval(function(){ var x=document.getElementById("mainXls"); if(x) attachPress(x); }, 1000);
+})();
+</script>
+<script id="vhTilt">
+(function(){
+  if(matchMedia("(hover: none)").matches) return;
+  document.querySelectorAll(".vh-tile").forEach(function(t){
+    t.addEventListener("pointermove", function(e){
+      var r=t.getBoundingClientRect();
+      var x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5;
+      t.style.setProperty("--ry",(x*22)+"deg");
+      t.style.setProperty("--rx",(-y*22)+"deg");
+    });
+    t.addEventListener("pointerleave", function(){
+      t.style.setProperty("--rx","0deg"); t.style.setProperty("--ry","0deg");
+    });
+  });
+})();
+</script>
+<script id="reportHome">
+(function(){
+  var VIEWS=["reportView","truckView","analysisView","perfView","tmView","ntView"];
+  var ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>';
+  function goHome(){
+    VIEWS.forEach(function(id){ var v=document.getElementById(id); if(v) v.hidden=true; });
+    window.scrollTo(0,0);
+  }
+  var PRINT_IDS=["rvPrint","tvPrint","anPrint","perfPrint","tmPrint","ntPrint"];
+  function printIn(bar){
+    for(var i=0;i<PRINT_IDS.length;i++){
+      var p=document.getElementById(PRINT_IDS[i]);
+      if(p && bar.contains(p)) return p;
+    }
+    return null;
+  }
+  function ensureHome(){
+    var open=false;
+    VIEWS.forEach(function(id){
+      var v=document.getElementById(id); if(!v) return;
+      if(!v.hidden) open=true;
+      var bar=v.querySelector(".rv-bar");
+      if(!bar) return;
+      bar.querySelectorAll(".rpt-open").forEach(function(x){ x.remove(); });
+      var row=bar.querySelector(".rpt-home-row");
+      if(!row){
+        row=document.createElement("div"); row.className="rpt-home-row";
+        var b=document.createElement("button");
+        b.type="button"; b.className="rpt-home";
+        b.innerHTML='<span class="hm-ic">'+ICON+'</span>Home';
+        b.addEventListener("click", function(e){ e.stopPropagation(); goHome(); });
+        row.appendChild(b);
+      }
+      var pr=printIn(bar);
+      if(pr){
+        if(row.previousElementSibling!==pr) pr.insertAdjacentElement("afterend", row);
+      } else if(bar.lastElementChild!==row){
+        bar.appendChild(row);
+      }
+    });
+    document.body.classList.toggle("in-report", open);
+  }
+  ensureHome();
+  setInterval(ensureHome, 300);
 })();
 </script>
 </body>
