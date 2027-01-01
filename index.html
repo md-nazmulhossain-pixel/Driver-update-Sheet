@@ -1232,6 +1232,64 @@ html:not(.theme-grey) .vstNone{color:#374151}
 #tvrOv .tvr-bar .track{height:12px !important;background:#e2e8f0 !important;border-radius:999px;overflow:hidden}
 #tvrOv .tvr-bar .fill{height:100%;border-radius:999px;transition:width 1s cubic-bezier(.2,.8,.2,1)}
 </style>
+<style id="loginPicture">
+/* ===== LOGIN PAGE ONLY: night-sky design, brand logo, dark glass card (matches the reference picture) ===== */
+.modal.login{background:#06061a;z-index:2147483000}
+.modal.login::before{content:none}
+.modal.login .slides{display:none}
+.modal.login .sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+  background:
+    radial-gradient(ellipse 18% 55% at 50% 50%,rgba(226,170,235,.30),transparent 70%),
+    radial-gradient(ellipse 30% 30% at 36% 34%,rgba(150,120,230,.22),transparent 70%),
+    radial-gradient(ellipse 26% 35% at 62% 62%,rgba(255,150,200,.16),transparent 70%),
+    linear-gradient(112deg,transparent 30%,rgba(175,135,215,.12) 44%,rgba(240,190,215,.18) 50%,rgba(175,135,215,.10) 56%,transparent 70%),
+    linear-gradient(180deg,#0a0a22 0%,#17122f 50%,#07060f 100%)}
+.modal.login .sky::before{content:"";position:absolute;inset:0;
+  background-image:
+    radial-gradient(1px 1px at 20px 30px,#fff,transparent),
+    radial-gradient(1px 1px at 80px 120px,#fff,transparent),
+    radial-gradient(1.4px 1.4px at 150px 60px,#fff,transparent),
+    radial-gradient(1px 1px at 210px 170px,#e9e5ff,transparent),
+    radial-gradient(1px 1px at 40px 200px,#fff,transparent),
+    radial-gradient(1.6px 1.6px at 260px 100px,#fff,transparent),
+    radial-gradient(1px 1px at 300px 20px,#fff,transparent),
+    radial-gradient(1px 1px at 120px 270px,#ffe9f5,transparent),
+    radial-gradient(1.2px 1.2px at 330px 230px,#fff,transparent),
+    radial-gradient(1px 1px at 180px 320px,#fff,transparent),
+    radial-gradient(1px 1px at 260px 300px,#fff,transparent),
+    radial-gradient(1px 1px at 12px 150px,#fff,transparent);
+  background-size:340px 340px}
+
+.modal.login .lwrap{position:relative;z-index:2}
+.modal.login .rcol{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;width:min(92vw,400px);margin-left:auto}
+.modal.login .brand{display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff}
+.modal.login .logo{width:104px;height:104px;border-radius:26px;display:grid;place-items:center;background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.3);box-shadow:0 0 42px rgba(120,96,255,.45),inset 0 1px 0 rgba(255,255,255,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.modal.login .logoIn{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#a78bfa,#6366f1 60%,#4f46e5);box-shadow:0 8px 20px rgba(79,70,229,.45)}
+.modal.login .logoIn svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.modal.login .bname{margin-top:12px;font-size:40px;font-weight:900;line-height:1.1;letter-spacing:.005em;background:linear-gradient(90deg,#ffa53f 0%,#ff7a6b 50%,#ff5fa2 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.modal.login .btag{display:flex;align-items:center;gap:12px;margin-top:6px;font-size:13px;font-weight:700;letter-spacing:.42em;padding-left:.42em;color:#e5e7eb}
+.modal.login .btag i{width:34px;height:2px;border-radius:2px}
+.modal.login .btag i:first-child{background:linear-gradient(90deg,transparent,#22d3ee)}
+.modal.login .btag i:last-child{background:linear-gradient(90deg,#f472b6,transparent)}
+
+.modal.login .rcol .mcard{width:100%;margin:0;padding:26px 26px 22px;border-radius:20px;background:linear-gradient(180deg,rgba(34,30,60,.55),rgba(14,12,30,.55));backdrop-filter:blur(18px) saturate(130%);-webkit-backdrop-filter:blur(18px) saturate(130%);border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12)}
+.modal.login .mcard h2{font-size:26px;font-weight:800;letter-spacing:.01em}
+.modal.login #msub{font-size:15px;color:#e5e7eb;margin:6px 0 2px;opacity:.9}
+.modal.login .pwbox{margin-top:14px;height:52px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.32);padding:0 8px 0 16px}
+.modal.login .pwbox input{height:50px;font-size:17px;letter-spacing:.02em}
+.modal.login .pwbox input::placeholder{color:rgba(255,255,255,.62);letter-spacing:0}
+.modal.login .eye{background:rgba(255,255,255,.12)}
+.modal.login .loginbtn{height:52px;margin-top:18px;border-radius:12px;font-size:18px;font-weight:800;letter-spacing:.02em;background:#e11d48!important;box-shadow:0 12px 26px rgba(225,29,72,.35)!important}
+.modal.login .authlinks{margin-top:16px;font-size:14px}
+.modal.login .authlinks a{color:#fff;font-weight:500}
+
+@media (max-width:760px){
+  .modal.login .rcol{width:min(92vw,380px)}
+  .modal.login .logo{width:86px;height:86px;border-radius:22px}
+  .modal.login .logoIn{width:50px;height:50px}
+  .modal.login .bname{font-size:34px}
+}
+</style>
 </head>
 <body>
 <script>
@@ -1529,6 +1587,7 @@ html:not(.theme-grey) .vstNone{color:#374151}
 
 <div id="gate" class="gate"></div>
 <div class="modal login" id="modal" hidden>
+  <div class="sky" aria-hidden="true"></div>
   <div class="slides" id="slides"></div>
   <div class="lwrap">
     <div class="verse" id="verse">
@@ -1536,11 +1595,17 @@ html:not(.theme-grey) .vstNone{color:#374151}
       <p class="bn" id="vBn">আর তারা তোমাকে রূহ সম্পর্কে জিজ্ঞাসা করে। বলো, রূহ আমার প্রতিপালকের আদেশ থেকে; আর তোমাদেরকে সামান্যই জ্ঞান দেওয়া হয়েছে।</p>
       <p class="ref" id="vRef">সূরা আল-ইসরা · ১৭:৮৫</p>
     </div>
+    <div class="rcol">
+    <div class="brand">
+      <div class="logo"><div class="logoIn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.4"/><path d="M12 3.5v6M4.6 15.4l5.2-3M19.4 15.4l-5.2-3"/></svg></div></div>
+      <div class="bname">Vehicle Smart</div>
+      <div class="btag"><i></i><span>MANAGEMENT</span><i></i></div>
+    </div>
     <div class="mcard" id="mcard">
 <svg class="okmark" viewBox="0 0 64 64" aria-hidden="true"><path d="M16 34 L27 45 L48 22"/></svg>
       <div id="lform">
         <h2>Welcome</h2>
-        <p id="msub">Enter your EMPRESS ID and password</p>
+        <p id="msub">Enter your password to continue</p>
         <div class="pwbox"><input id="empId" type="text" inputmode="numeric" autocomplete="username" placeholder="EMPRESS ID" aria-label="EMPRESS ID"></div>
         <div class="pwbox"><input id="pinIn" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button type="button" id="pwEye" class="eye" data-for="pinIn" aria-label="Show or hide password"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button></div>
         <button id="pinGo" class="loginbtn">Login</button>
@@ -1601,6 +1666,7 @@ html:not(.theme-grey) .vstNone{color:#374151}
         <div class="wspin"></div>
       </div>
       <div class="mcredit" id="mcredit"></div>
+    </div>
     </div>
   </div>
 </div>
