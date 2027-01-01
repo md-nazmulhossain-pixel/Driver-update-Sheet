@@ -4670,7 +4670,9 @@ async function applyDateView(){
   updateEditBtn();
 }
 
-// Earlier day sheet + vehicles that exist only in Entry Sheets (matched by Vehicle No.)
+// Copy of the day: rows follow the Entry Sheets order (matched by Vehicle No.).
+// Previous-day data is kept for each vehicle; vehicles new in Entry Sheets are added in their place.
+// Rows that exist only in the previous day are kept at the end.
 function mergeCopy(prev, main){
   const split = g => {
     const h = g.findIndex(r => r.some(x => /vehicle\s*location/i.test(x)));
@@ -4680,18 +4682,30 @@ function mergeCopy(prev, main){
   const P = split(prev), M = split(main);
   const vP = P.hdr.findIndex(h => /vehicle\s*no/i.test(h));
   const vM = M.hdr.findIndex(h => /vehicle\s*no/i.test(h));
-  const have = new Set(P.rows.map(r => String(r[vP] || "").trim().toLowerCase()).filter(Boolean));
+  const keyOf = r => String(r[vP >= 0 ? vP : 0] || "").trim().toLowerCase();
+  const pool = new Map();
+  P.rows.forEach(r => {
+    const k = keyOf(r);
+    if(!k) return;
+    if(!pool.has(k)) pool.set(k, []);
+    pool.get(k).push(r);
+  });
   const map = M.hdr.map(h => P.hdr.indexOf(h));
-  const extra = [];
+  const used = new Set();
+  const seen = new Set();
+  const out = [];
   M.rows.forEach(r => {
     const key = String(r[vM] || "").trim().toLowerCase();
-    if(!key || have.has(key)) return;
+    if(!key || seen.has(key)) return;
+    seen.add(key);
+    const prevRow = (pool.get(key) || []).find(x => !used.has(x));
+    if(prevRow){ used.add(prevRow); out.push(prevRow); return; }
     const line = new Array(P.hdr.length).fill("");
     map.forEach((pj, j) => { if(pj > -1 && pj < line.length) line[pj] = r[j] || ""; });
-    extra.push(line);
-    have.add(key);
+    out.push(line);
   });
-  return [...P.grid.slice(0, P.hi + 1), ...P.rows, ...extra];
+  P.rows.forEach(r => { if(!used.has(r)) out.push(r); });
+  return [...P.grid.slice(0, P.hi + 1), ...out];
 }
 
 // Blanks the 1st / 2nd / 3rd Trip cells of a copied grid; everything else is kept
