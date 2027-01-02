@@ -1423,7 +1423,7 @@ body.in-report #tripChip{right:12px!important;top:10px!important}
       <button class="menu-item" data-act="day">Day Trip Summary</button>
       <button class="menu-item" data-act="truck">Truck Wise Summary</button>
     </div></div>
-  </div><input type="date" id="rvDate" class="rv-sel" aria-label="Report date"><select id="rvPos" hidden aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option></select><div class="menu-wrap pos-wrap" data-for="rvPos"><button class="rv-sel" type="button">All positions ▾</button><div class="menu"><div class="menu-inner"><button class="menu-item" type="button" data-pos="">All positions</button><button class="menu-item" type="button" data-pos="Factory">Factory</button><button class="menu-item" type="button" data-pos="Ghat">Ghat</button><button class="menu-item" type="button" data-pos="Bulk">Bulk</button></div></div></div><button class="rv-btn" id="rvExport">Export Excel</button><button class="rv-btn" id="rvPrint">Print</button></div>
+  </div><input type="date" id="rvDate" class="rv-sel" aria-label="Report date"><select id="rvPos" hidden aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option><option>Group A</option><option>Group B</option></select><div class="menu-wrap pos-wrap" data-for="rvPos"><button class="rv-sel" type="button">All positions ▾</button><div class="menu"><div class="menu-inner"><button class="menu-item" type="button" data-pos="">All positions</button><button class="menu-item" type="button" data-pos="Factory">Factory</button><button class="menu-item" type="button" data-pos="Ghat">Ghat</button><button class="menu-item" type="button" data-pos="Bulk">Bulk</button><button class="menu-item" type="button" data-pos="Group A">Group A</button><button class="menu-item" type="button" data-pos="Group B">Group B</button></div></div></div><button class="rv-btn" id="rvExport">Export Excel</button><button class="rv-btn" id="rvPrint">Print</button></div>
   <div id="rvBody"></div>
 </div>
 <div id="truckView" class="rv-ov" hidden>
@@ -1437,7 +1437,7 @@ body.in-report #tripChip{right:12px!important;top:10px!important}
           <button class="menu-item" data-act="truck">Truck Wise Summary</button>
         </div></div>
       </div>
-      <select id="tvPos" hidden aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option></select><div class="menu-wrap pos-wrap" data-for="tvPos"><button class="rv-sel" type="button">All positions ▾</button><div class="menu"><div class="menu-inner"><button class="menu-item" type="button" data-pos="">All positions</button><button class="menu-item" type="button" data-pos="Factory">Factory</button><button class="menu-item" type="button" data-pos="Ghat">Ghat</button><button class="menu-item" type="button" data-pos="Bulk">Bulk</button></div></div></div><input type="search" id="tvSearch" class="rv-sel" placeholder="Search vehicle no." aria-label="Search vehicle no.">
+      <select id="tvPos" hidden aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option><option>Group A</option><option>Group B</option></select><div class="menu-wrap pos-wrap" data-for="tvPos"><button class="rv-sel" type="button">All positions ▾</button><div class="menu"><div class="menu-inner"><button class="menu-item" type="button" data-pos="">All positions</button><button class="menu-item" type="button" data-pos="Factory">Factory</button><button class="menu-item" type="button" data-pos="Ghat">Ghat</button><button class="menu-item" type="button" data-pos="Bulk">Bulk</button><button class="menu-item" type="button" data-pos="Group A">Group A</button><button class="menu-item" type="button" data-pos="Group B">Group B</button></div></div></div><input type="search" id="tvSearch" class="rv-sel" placeholder="Search vehicle no." aria-label="Search vehicle no.">
       <button class="rv-btn" id="tvExport">Export Excel</button><button class="rv-btn" id="tvPrint">Print</button></div>
     <div id="truckTitle"></div>
   </div>
@@ -2820,6 +2820,7 @@ function anPosValue(){ const el = document.getElementById("anPos"); return el ? 
 const AN_HEAD_BG = {date:"#f3f4f6", qty:"#f3f4f6", trip:"#f3f4f6", tot:"#f3f4f6", code:"#f3f4f6", nt:"#f3f4f6"};
 function analysisHtml(data, exp){
   const pos = anPosValue();
+  const grpA = GHAT_GROUPS[pos] ? pos : "";
   const B = "border:0;box-shadow:inset -1px -1px 0 #444;";
   const TD = B + "font-size:9pt;text-align:center;vertical-align:middle;padding:2px;";
   const heads = ["Date","Capacity","Location","Truck Qty","1st Trip","2nd Trip","3rd Trip","Total Trip"]
@@ -2850,8 +2851,8 @@ function analysisHtml(data, exp){
   let html = "";
   if(!data.days.length) html += "<p style=\"padding:10px\">No saved day sheets for this month yet.</p>";
   SECS.forEach(([key, label, re]) => {
-    if(pos && pos.toLowerCase() !== key) return;
-    const inSec = g => re.test(g.loc || "");
+    if(grpA ? key !== "ghat" : (pos && pos.toLowerCase() !== key)) return;
+    const inSec = g => re.test(g.loc || "") && (!grpA || inGhatGroup(grpA, g.sub));
     // the day's total for this section
     const sumAcc = repBlank();
     if(selDay) selDay.groups.forEach(g => { if(inSec(g)) repAdd(sumAcc, g.acc); });
@@ -2932,7 +2933,7 @@ document.body.insertAdjacentHTML("beforeend",
   + '<button type="button" class="rv-btn" id="anBack">← Back</button>'
   + '<input type="date" id="anDate" class="rv-sel" aria-label="Analysis date">'
   + '<input type="month" id="anMonth" class="rv-sel" aria-label="Analysis month">'
-  + '<select id="anPos" class="rv-sel" aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option></select>'
+  + '<select id="anPos" class="rv-sel" aria-label="Position"><option value="">All positions</option><option>Factory</option><option>Ghat</option><option>Bulk</option><option>Group A</option><option>Group B</option></select>'
   + '<button type="button" class="rv-btn" id="anXls">Export Excel</button>'
   + '<button type="button" class="rv-btn" id="anPrint">Print</button>'
   + '</div><div id="anBody" style="padding:12px 16px;overflow:auto"></div></div>');
@@ -3266,7 +3267,14 @@ function perfHtml(data, exp){
     h += perfTableHtml(t + " · Percentage of truck qty", rows, "pct", days, exp);
     return h + "</div>";
   };
+  const grpP = GHAT_GROUPS[posSel] ? posSel : "";
   PERF_SECS.forEach(([key, title, re]) => {
+    if(grpP){
+      if(key !== "ghat") return;
+      const rowsG = perfRows(data, re, false).filter(r => inGhatGroup(grpP, r.sub));
+      if(rowsG.length) html += block(title + " · " + grpP, rowsG);
+      return;
+    }
     if(posSel && posSel !== key) return;
     const rows = perfRows(data, re, key === "ghat" && posSel !== "ghat");
     if(!rows.length) return;
@@ -3351,7 +3359,7 @@ document.body.insertAdjacentHTML("beforeend",
   + '<button type="button" class="rv-btn" id="perfBack">← Back</button>'
   + '<input type="date" id="perfDate" class="rv-sel" aria-label="Report date">'
   + '<input type="month" id="perfMonth" class="rv-sel" aria-label="Report month">'
-  + '<select id="perfPos" class="rv-sel" aria-label="Position"><option value="">All positions</option><option value="factory">Factory</option><option value="bulk">Factory Bulk</option><option value="ghat">Ghat</option></select>'
+  + '<select id="perfPos" class="rv-sel" aria-label="Position"><option value="">All positions</option><option value="factory">Factory</option><option value="bulk">Factory Bulk</option><option value="ghat">Ghat</option><option value="Group A">Group A</option><option value="Group B">Group B</option></select>'
   + '<button type="button" class="rv-btn" id="perfXls">Export Excel</button>'
   + '<button type="button" class="rv-btn" id="perfPrint">Print</button>'
   + '</div><div id="perfBody" style="padding:12px 16px;overflow:auto"></div></div>');
@@ -3765,6 +3773,22 @@ function mergeGroups(into, from){
   });
   return into;
 }
+// Ghat groups for the Ghat-wise Summary (Group A / Group B buttons in Day Trip Summary)
+const GHAT_GROUPS = {
+  "Group A": ["Ctg","Moijjartak","Nagarbari","Faridpur","Goalanda","Noapara","Barishal"],
+  "Group B": ["Ashugonj","Chattak","Chandpur","Dohar","Gazipur","Gabtoli","Gosinga","Hazigonj","Itakhola","Kaliganj","Kucuamara","Mostul (Purbachal)","Noakhali","Netrokona"]
+};
+function ghatKey(s){ return String(s||"").toLowerCase().replace(/ghat/g,"").replace(/[^a-z0-9]/g,""); }
+function ghatAliases(n){
+  const base = n.replace(/\(.*?\)/g,"");
+  const inside = (n.match(/\((.*?)\)/)||[])[1] || "";
+  return [ghatKey(n), ghatKey(base), ghatKey(inside)].filter(Boolean);
+}
+function rvGroupValue(){ const p = rvPosValue(); return GHAT_GROUPS[p] ? p : ""; }
+function inGhatGroup(grp, sub){
+  const k = ghatKey(sub);
+  return GHAT_GROUPS[grp].some(n => ghatAliases(n).includes(k));
+}
 // mode: "all" = capacity + position (all positions), "pos" = position + sub location + capacity,
 // "subs" = sub location + capacity (ghat-wise table, all positions)
 function repTable(groups, inline, mode){
@@ -3780,7 +3804,8 @@ function repTable(groups, inline, mode){
   } else if(mode === "subs"){
     // one row per sub location (ghat name), summed over all trucks; no capacity
     const aggS = new Map();
-    arr.filter(g => /ghat/i.test(g.loc||"")).forEach(g=>{
+    const grpSel = rvGroupValue();
+    arr.filter(g => /ghat/i.test(g.loc||"") && (!grpSel || inGhatGroup(grpSel, g.sub))).forEach(g=>{
       const k = g.sub || "—";
       if(!aggS.has(k)) aggS.set(k, {cap:"", loc:"", sub:g.sub, acc:repBlank()});
       repAdd(aggS.get(k).acc, g.acc);
@@ -3956,16 +3981,18 @@ function rvPosValue(){ const el = document.getElementById("rvPos"); return el ? 
 function reportTitleText(){ const p = rvPosValue(); return "Vehicle and Trip Summary Report" + (p ? " (" + p + ")" : ""); }
 function dayReportScreen(data){
   reportGhat = data.ghat || {};
+  const grp = rvGroupValue();
   const sec = `Cumulative: ${fmtDMY(data.monthStart)} to ${fmtDMY(data.iso)}`;
   const note = data.hasSheet ? "" : `<p class="rv-note">No saved sheet for ${fmtDMY(data.iso)} yet. Save the day to see its report.</p>`;
   return `<div class="rv-head"><div class="co">UNIQUE CEMENT INDUSTRIES LTD.</div><div class="dp">Transport Department</div><div class="tt">${reportTitleText()}</div><div class="rt">Reporting Time: ${fmtDMY(data.iso)} 6:00 AM to ${fmtDMY(nextIso(data.iso))} 6:00 AM</div></div>
-    ${note}${repTable(data.today,false,rvPosValue()?"pos":"all")}
-    ${rvPosValue() ? "" : `<div class="rv-sec">Ghat-wise Summary</div>${repTable(data.today,false,"subs")}`}
-    <div class="rv-sec">${sec}</div>
-    ${repTable(data.cumAll,false,rvPosValue()?"pos":"all")}`;
+    ${grp ? "" : `${note}${repTable(data.today,false,rvPosValue()?"pos":"all")}`}
+    ${rvPosValue() && !grp ? "" : `<div class="rv-sec">Ghat-wise Summary${grp ? " (" + grp + ")" : ""}</div>${repTable(data.today,false,"subs")}`}
+    ${grp ? "" : `<div class="rv-sec">${sec}</div>${repTable(data.cumAll,false,rvPosValue()?"pos":"all")}`}`;
 }
 function dayReportExport(data){
   reportGhat = data.ghat || {};
+  const grpX = rvGroupValue();
+  if(grpX) return exportTitleTable(reportTitleLines(data.iso), 2 + 2 + REP_CODES.length + 6) + `<br><div style="font-weight:bold;font-size:10pt">Ghat-wise Summary (${grpX})</div><br>` + repTable(data.today, true, "subs");
   const pos = rvPosValue();
   const mode = pos ? "pos" : "all";
   const ncol = (pos ? 3 : 2) + 2 + REP_CODES.length + 6;
@@ -4137,8 +4164,10 @@ async function collectTruck(iso){
 function truckTable(data, pos, inline){
   const {veh, dim} = data;
   let recs = [...veh.values()];
-  if(pos) recs = recs.filter(r => r.info.pos.toLowerCase().includes(pos.toLowerCase()));
-  if(pos && /ghat/i.test(pos)){
+  const grpT = GHAT_GROUPS[pos] ? pos : "";
+  if(grpT) recs = recs.filter(r => /ghat/i.test(r.info.pos||"") && inGhatGroup(grpT, r.info.sub));
+  else if(pos) recs = recs.filter(r => r.info.pos.toLowerCase().includes(pos.toLowerCase()));
+  if(pos && (grpT || /ghat/i.test(pos))){
     recs.sort((a,b) => String(a.info.sub||"").localeCompare(String(b.info.sub||""), "en", {sensitivity:"base"})
       || truckCapNum(a.info.cap)-truckCapNum(b.info.cap) || String(a.info.cat).localeCompare(String(b.info.cat))
       || a.vno.localeCompare(b.vno, "en", {numeric:true}));
@@ -5366,7 +5395,7 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
   var TM_CODES=["LO","WS","NR","WFL","WFP","DL","DA","DS","DP"];
   // heading, colour; <br> keeps each heading on the lines shown in the sample
   var TM_COLS=[["LO","Lack of<br>order","#fff06a"],["WS","Workshop","#fff06a"],["NR","Not<br>Return","#fff06a"],["WFL","Wait for<br>Load","#fff06a"],["WFP","Wait for<br>Program","#d9d9d9"],["DL","Driver<br>Leave","#d9d9d9"],["DA","Driver<br>Absent","#d9d9d9"],["DS","Driver<br>short","#d9d9d9"],["DP","Driver<br>Problem","#d9d9d9"]];
-  var POS=[["all","All positions"],["factory","Factory"],["ghat","Ghat"],["bulk","Bulk"]];
+  var POS=[["all","All positions"],["factory","Factory"],["ghat","Ghat"],["bulk","Bulk"],["groupa","Group A"],["groupb","Group B"]];
   var TH="border:1px solid #000;padding:3px;text-align:center;font-weight:800;color:#000;vertical-align:middle;white-space:normal;word-wrap:break-word;";
   var TD="border:1px solid #000;padding:3px;text-align:center;color:#000;background:#fff;vertical-align:middle;";
   var TDL="border:1px solid #000;padding:3px 5px;text-align:left;font-weight:700;color:#000;background:#fff;white-space:nowrap;";
@@ -5381,7 +5410,7 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
     var last=new Date(y,mo,0).getDate(), out=[];
     for(var d=1; d<=last; d++){
       var iso=y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
-      var row={iso:iso, has:false, pos:{all:emptyAcc(), factory:emptyAcc(), ghat:emptyAcc(), bulk:emptyAcc()}};
+      var row={iso:iso, has:false, pos:{all:emptyAcc(), factory:emptyAcc(), ghat:emptyAcc(), bulk:emptyAcc(), groupa:emptyAcc(), groupb:emptyAcc()}};
       var nm=dateSheetName(iso);
       if(tabExists(nm)){
         try{
@@ -5390,6 +5419,7 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
           groups.forEach(function(g){
             var b=bagOf(g.cap), pk=posOf(g.loc), keys=["all"];
             if(pk) keys.push(pk);
+            if(pk==="ghat"){ if(inGhatGroup("Group A",g.sub)) keys.push("groupa"); if(inGhatGroup("Group B",g.sub)) keys.push("groupb"); }
             keys.forEach(function(k){
               var a=row.pos[k];
               a.truck+=g.acc.qty; a.cap+=b*g.acc.qty; a.trip+=g.acc.tot; a.deliv+=b*g.acc.tot;
@@ -5411,7 +5441,7 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
     var h='<div class="tm-page"><div class="tm-h"><b>Unique Cement Industries Ltd. (UCIL)</b><span>Transport Department ('+posName+')</span><div class="t">TOTAL MONTHS TRIP REPORT</div><div class="m">'+mName+'</div></div>';
     var HEAD=TH+'background:#e0a3d1;';
     h+='<table><colgroup><col style="width:9%"><col style="width:7%"><col style="width:5%"><col style="width:7%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:6%"></colgroup><thead><tr style="height:44px">';
-    var locName=({all:"UCIL-T",factory:"Factory",ghat:"Ghat",bulk:"Bulk"})[pos]||"UCIL-T";
+    var locName=({all:"UCIL-T",factory:"Factory",ghat:"Ghat",bulk:"Bulk",groupa:"Group A",groupb:"Group B"})[pos]||"UCIL-T";
     h+='<th style="'+HEAD+'">Date</th><th style="'+HEAD+'">Location</th><th style="'+HEAD+'">Total<br>truck</th><th style="'+HEAD+'">Total<br>capacity</th><th style="'+TH+'background:#fff06a">Total<br>Trip</th>';
     TM_COLS.forEach(function(c){ h+='<th style="'+TH+'background:'+c[2]+'">'+c[1]+'</th>'; });
     h+='<th style="'+HEAD+'">Delivery<br>Quantity</th><th style="'+HEAD+'">Achive%</th><th style="'+HEAD+'">Trip<br>Frequency</th></tr></thead><tbody>';
@@ -5482,7 +5512,7 @@ body.tm-open #tripChip .mdot{color:#22c55e !important}
     document.getElementById("tmYear").addEventListener("change", pickMonth);
     document.getElementById("tmPos").addEventListener("change", function(){ curPos=this.value; load(); });
     document.getElementById("tmXls").addEventListener("click", exportXls);
-    document.getElementById("tmPrint").addEventListener("click", function(){ if(window._tmHtml) var mm0=curMonth.split("-").map(Number); var mTxt=new Date(mm0[0],mm0[1]-1,1).toLocaleDateString("en-GB",{month:"long"})+"-"+mm0[0]; var pName=(({all:"All positions",factory:"Factory",ghat:"Ghat",bulk:"Bulk"})[curPos])||"All positions"; var pHtml=window._tmHtml.replace(/<div class="tm-h">[\s\S]*?<div class="m">[^<]*<\/div><\/div>/, '<div class="tm-h"><div class="m">'+pName+' · '+mTxt+'</div></div>'); printHtml("Total Months Trip Report", TM_PRINT_CSS + pHtml); });
+    document.getElementById("tmPrint").addEventListener("click", function(){ if(window._tmHtml) var mm0=curMonth.split("-").map(Number); var mTxt=new Date(mm0[0],mm0[1]-1,1).toLocaleDateString("en-GB",{month:"long"})+"-"+mm0[0]; var pName=(({all:"All positions",factory:"Factory",ghat:"Ghat",bulk:"Bulk",groupa:"Group A",groupb:"Group B"})[curPos])||"All positions"; var pHtml=window._tmHtml.replace(/<div class="tm-h">[\s\S]*?<div class="m">[^<]*<\/div><\/div>/, '<div class="tm-h"><div class="m">'+pName+' · '+mTxt+'</div></div>'); printHtml("Total Months Trip Report", TM_PRINT_CSS + pHtml); });
   }
   build();
   if(typeof ensureReportButtons==="function") ensureReportButtons();
